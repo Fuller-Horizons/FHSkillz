@@ -1,5 +1,17 @@
 # Changelog — jail-orchestrate
 
+## 1.6.0 — 2026-11-28 (plugin 0.32.0)
+- **Plan first:** the graph is written as PLAN-NODE lines and linted before dispatch (over CAPS → PAUSE for a raise). Conditional nodes use `WHEN` on a finding (`RESULT: broken=1` → `WHEN: chk.broken>0`) or a status (otherwise `skipped | REASON: condition`), and repeat nodes use `LOOP: max until` with `ITER`. Changing the plan needs a PLAN-CHANGE approved by a named person.
+- **Resume:**
+  - `RESTART` record and fixed restart steps.
+  - `RUNNING` claims with leases, which count against the concurrency cap.
+  - Every side effect carries `KEY`; a failed one records `SENT: yes|no|unknown` before any retry, so nothing is sent twice.
+  - `SNAP` state hashes at stage boundaries.
+  - `FORK` to try one change from a verified point.
+- `MERGE: incremental` for large fan-outs, and a table mapping fan-out to each surface's own parallel workers (references/routing.md).
+- Caps wording: every attempt at a node counts, even one whose job is running a checker; the checks that verify a node don't.
+- Caps wording: every attempt at a node counts, even one whose job is running a checker; the checks that verify a node don't.
+- Example 3: a planned run with a conditional fix, a crash mid-publish, a restart and a KEY lookup.
 ## 1.5.0 — 2026-11-28 (plugin 0.31.0)
 - PAUSE / RESUME records for questions to a person; a paused node isn't dispatched; the agent never answers its own pause.
 - TRACE line per attempt (model, effort, tokens, time, tool calls); `ledger-report.py` totals them.

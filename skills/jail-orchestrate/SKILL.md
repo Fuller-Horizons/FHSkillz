@@ -1,8 +1,8 @@
 ---
 name: jail-orchestrate
 metadata:
-  version: 1.5.0
-  requires: "optional jail-approval-gate, jail-py-toolkit>=1.10"
+  version: 1.6.0
+  requires: "optional jail-approval-gate, jail-py-toolkit>=1.11"
   short-description: "Run long or parallel work as one routed, verified system: scoped nodes, model/effort routing, resume ledger, checks, escalation, merge. Use for \"fan this out\". Not for briefs."
 description: >-
   Run long or parallel work as one routed, verified system: scoped nodes,
@@ -37,8 +37,9 @@ for work that fits one sitting.
   rule stated in each brief. Briefs from **jail-prompt** are used as the
   node briefs — confirm scope and criteria, don't rewrite them.
 - **Caps** (defaults unless the contract says otherwise): 5 worker
-  dispatches total (each attempt, retries included — in SOLO, each time you
-  start one; checks and judges don't count), 3 concurrent, depth 1. Raise
+  dispatches total (every attempt at a node counts, even a node whose job
+  is running a checker; the checks and judge that verify a node don't),
+  3 concurrent, depth 1. Raise
   one only with `CAPS | total=<n> | approver=<contract or person>` —
   never on the orchestrator's own say-so.
 - **Approval + least privilege.** Classify every node with
@@ -55,21 +56,28 @@ Build nodes: tracer-bullet slices ([slicing](references/slicing.md)). Subagents
 (Claude Code, OpenCode, Codex) → fan out per wave; none → SOLO, wave by
 wave ([surfaces](../jail-flow/references/surfaces.md)).
 
+## Plan first
+Before dispatch, write the graph as `PLAN-NODE <id> | DEPS | GATE` lines
+and lint it — over CAPS → PAUSE for a raise before starting. Conditional
+nodes carry `WHEN`: on a finding (`chk.2.broken>0`, from the check's
+`RESULT: broken=1`) or a status (`a=blocked`); false → `skipped | REASON:
+condition`. Repeats carry `LOOP: max=<n> until=<test>` (`ITER: <k>`).
+Off-plan work needs `PLAN-CHANGE | add/drop | approver=<person> | ts`.
+
 ## Route + waves (advisory)
-- Every node gets **tier** `frontier|fast` × **effort** `low|med|high`
-  (plus harness where the surface lets you pick). Default: the cheapest
-  route likely to pass. Planning, judging, irreversible or high-stakes
-  nodes start `frontier/high`, with `WHY: <one line>` (no selector →
-  no WHY needed); lookups, bulk and
-  mechanical nodes start `fast`.
-- No model selector → `ROUTE: n/a` and run anyway. Routing never stalls.
+- Every node gets **tier** `frontier|fast` × **effort** `low|med|high`;
+  default: the cheapest route likely to pass. Planning, judging,
+  irreversible or high-stakes nodes start `frontier/high` with `WHY: <one
+  line>`; lookups, bulk and mechanical nodes start `fast`. No model
+  selector → `ROUTE: n/a`, no WHY, run anyway.
 - **Waves:** dispatch a node only when every DEPS node is `verified`;
   downstream of a `blocked` node stays `pending`, then closes `blocked`
   with the blocker's REASON. Each wave runs up to the concurrency cap.
-- **Fan-out per item** (research N companies, process N files): item nodes
-  `<p>.1…<p>.N` share one brief template; the merge node carries
-  `FANOUT: <p>=<N>` and `DEPS: <p>.*`. **Subflow:** a node may be a whole
-  jail-flow run (`SUBFLOW: <child ledger>`), depth 1.
+- **Fan-out per item:** item nodes `<p>.1…N` share one brief; the merge
+  carries `FANOUT: <p>=<N>`, `DEPS: <p>.*`, and `MERGE: incremental` to
+  merge as items verify. **Subflow:** `SUBFLOW: <child ledger>`, depth 1.
+- **Claim before work:** `RUNNING <id> | by=<agent> | until=<time>`; open
+  claims count against the concurrency cap.
   Routing table + model families: [references/routing.md](references/routing.md).
 
 ## During the run — the ledger
@@ -93,11 +101,15 @@ NODE <id> | STATUS: pending|verified|blocked|failed | DEPS: <ids or -> | ARTIFAC
   <the person> | TS`. The agent never answers its own pause.
 - **Status line** after every state change: `[3/5 verified · n4 running ·
   1 blocked]`. Grammar, manual check, gotchas: [references/ledger.md](references/ledger.md).
-- **Resume:** log a node that was mid-run as `failed | REASON: crash`;
-  skip verified nodes and ones blocked on the user; restart only
-  pending/failed. **Gated node failed or crashed** → `blocked | REASON:
-  gate` until a human confirms whether the action happened and approves
-  again — a side effect is never repeated on a guess.
+- **Resume:** append `RESTART | at=<last line read> | by | ts`; a node
+  with an open claim gets `failed | REASON: crash` (wait if its lease is
+  live); skip verified and user-blocked nodes; redo only pending/failed.
+  Every side effect carries `KEY: <what + to whom>`; after it fails or
+  crashes, look the key up in the send log and record `blocked | REASON:
+  gate | SENT: yes|no|unknown` — re-send only on `no`, with a fresh
+  approval. After each stage or wave write `ledger-snapshot.py` state and
+  record `SNAP: <file>#<hash>` (on the STAGE record, else `CHECKPOINT |`). To try one change from a
+  verified point: `FORK | to=<child ledger> | from=<line> | why`.
 - **Machine check:** `python3 <jail-py-toolkit>/scripts/ledger-lint.py
   ledger.md` (`--final` at close; `--root <dir>` confirms artifact files);
   `ledger-report.py` totals cost and time. Shape, not truth — open the

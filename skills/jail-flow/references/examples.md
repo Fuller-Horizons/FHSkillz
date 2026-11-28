@@ -1,6 +1,6 @@
 # Example ledgers — jail-flow
 
-Six ledgers that pass `ledger-lint.py --final` (full run, STOP, rework, delivery after verify, approved partial, awaiting the user). The repo validator
+Seven ledgers that pass `ledger-lint.py --final` (full run, STOP, rework, delivery after verify, approved partial, awaiting the user, planned fan-out with a restart). The repo validator
 lints each marked ledger block on every release.
 Artifact paths are illustrative.
 
@@ -78,7 +78,7 @@ NODE x1 | STATUS: verified | DEPS: - | ARTIFACT: packets/claims.json (quote chec
 NODE m1 | STATUS: verified | DEPS: x1 | ARTIFACT: out/table.md + out/email-draft.md (draft, not sent) | GATE: AUTO | ROUTE: fast/med | TRY: 1 | WHY: merge | JUDGE: independent
 STAGE orchestrate | STATUS: verified | ARTIFACT: ledger.md (2/2 nodes)
 STAGE verify | STATUS: verified | ARTIFACT: verdict.md (PASS, 4/4 criteria)
-NODE d1 | STATUS: pending | DEPS: m1 | ARTIFACT: - | GATE: PER-ACTION | TOOLS: email | ROUTE: n/a | TRY: 0
+NODE d1 | STATUS: pending | DEPS: m1 | ARTIFACT: - | GATE: PER-ACTION | TOOLS: email | KEY: table email -> team@example.com | ROUTE: n/a | TRY: 0
 PAUSE q1 | ASK: Table verified (verdict.md). Send out/email-draft.md to team@example.com? | FOR: gate=email table | OPTIONS: send / hold | DECIDER: user
 RESUME q1 | ANSWER: send | BY: jonathan | TS: 2026-11-28T09:20Z
 GATE-RECORD | action=email table to team@example.com | tier=PER-ACTION | approver=jonathan | ts=2026-11-28T09:20Z | result=approved | node=d1 | resume=q1
@@ -122,5 +122,34 @@ STAGE contract | STATUS: blocked | ARTIFACT: contract.md (draft) | REASON: await
 STAGE prompt | STATUS: blocked | ARTIFACT: - | REASON: awaiting contract
 STAGE orchestrate | STATUS: blocked | ARTIFACT: - | REASON: awaiting contract
 STAGE verify | STATUS: blocked | ARTIFACT: - | REASON: awaiting contract
+```
+<!-- ledger -->
+
+## 7. Planned fan-out, snapshots, a crash and a restart
+
+Stage 2 writes the graph as PLAN-NODE lines; each verified stage carries a
+`SNAP` hash from `ledger-snapshot.py`. Session 1 dies while `s.2` is
+running; session 2 appends RESTART, closes the claim as a crash, and redoes
+only `s.2` — `s.1` stays verified.
+
+<!-- ledger -->
+```
+GATE-RECORD | action=read sources + write drafts in the run folder | tier=AUTO | approver=- | ts=2026-11-28T16:00Z | result=approved
+STAGE contract | STATUS: verified | ARTIFACT: contract.md (done-check: 3 summaries, each cited)
+GATE-RECORD | action=none (briefs add no side effects) | tier=AUTO | approver=- | ts=2026-11-28T16:04Z | result=approved
+PLAN-NODE s.* | DEPS: - | GATE: AUTO
+PLAN-NODE m | DEPS: s.* | GATE: AUTO | FANOUT: s=3
+STAGE prompt | STATUS: verified | ARTIFACT: briefs.md (item brief + merge brief) | SNAP: state-prompt.json#9363e19b
+NODE s.1 | STATUS: verified | DEPS: - | ARTIFACT: out/s1.md (cite check pass; judge pass) | GATE: AUTO | ROUTE: fast/med | TRY: 1 | JUDGE: independent
+TRACE s.1 | TRY: 1 | MODEL: fast | EFFORT: med | TOKENS: 9100 | MS: 22000 | CALLS: 4
+NODE s.2 | STATUS: pending | DEPS: - | ARTIFACT: - | GATE: AUTO | ROUTE: fast/med | TRY: 0
+RUNNING s.2 | by=subagent-2 | until=2026-11-28T16:20Z
+RESTART | at=10 | by=orchestrator (session 2) | ts=2026-11-28T16:45Z
+NODE s.2 | STATUS: failed | DEPS: - | ARTIFACT: logs/session-1-ended.txt | ROUTE: fast/med | TRY: 1 | REASON: crash
+NODE s.2 | STATUS: verified | DEPS: - | ARTIFACT: out/s2.md (cite check pass; judge pass) | ROUTE: fast/high | TRY: 2 | JUDGE: independent
+NODE s.3 | STATUS: verified | DEPS: - | ARTIFACT: out/s3.md (cite check pass; judge pass) | GATE: AUTO | ROUTE: fast/med | TRY: 1 | JUDGE: independent
+NODE m | STATUS: verified | DEPS: s.* | ARTIFACT: out/summaries.md (3 sections, one source list; judge pass) | GATE: AUTO | FANOUT: s=3 | ROUTE: fast/med | TRY: 1 | JUDGE: independent
+STAGE orchestrate | STATUS: verified | ARTIFACT: ledger.md (4/4 nodes) | SNAP: state-orchestrate.json#0d8a80cb
+STAGE verify | STATUS: verified | ARTIFACT: verdict.md (PASS, 3/3 criteria)
 ```
 <!-- ledger -->

@@ -46,3 +46,30 @@ class TestLedgerReport(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLedgerSnapshot(unittest.TestCase):
+    def test_snapshot_round_trip(self):
+        import os
+        import tempfile
+        body = ("STAGE contract | STATUS: verified | ARTIFACT: contract.md\n"
+                "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n")
+        d = tempfile.mkdtemp()
+        led = os.path.join(d, "ledger.md")
+        open(led, "w").write(body)
+        rc, out, err = run("ledger-snapshot.py", led, "--out", os.path.join(d, "state.json"))
+        self.assertEqual(rc, 0, err)
+        h = err.strip().split("#")[-1]
+        open(led, "a").write(f"STAGE prompt | STATUS: verified | ARTIFACT: briefs.md | SNAP: state.json#{h}\n")
+        rc, out, _ = run("ledger-lint.py", led, "--root", d)
+        self.assertNotIn("SNAP", out, out)
+        open(led, "w").write(body.replace("a.md", "a-edited.md") + f"STAGE prompt | STATUS: verified | ARTIFACT: b.md | SNAP: state.json#{h}\n")
+        rc, out, _ = run("ledger-lint.py", led, "--root", d)
+        self.assertIn("doesn't match the ledger state", out)
+
+    def test_no_records(self):
+        import os
+        import tempfile
+        p = os.path.join(tempfile.mkdtemp(), "x.md")
+        open(p, "w").write("prose only\n")
+        self.assertEqual(run("ledger-snapshot.py", p)[0], 2)

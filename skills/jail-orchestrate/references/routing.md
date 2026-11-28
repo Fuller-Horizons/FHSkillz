@@ -29,3 +29,15 @@ API call. Prefer harnesses the user already pays for over metered API keys.
 **No selector available:** record `ROUTE: n/a`; the ledger, checks and
 escalation rules still apply (escalation then means a sharper brief or a
 deeper pass, not a different model).
+
+## Host-native fan-out
+Use the surface's own parallel workers for item nodes and waves; the
+ledger is the same everywhere.
+
+| Surface | How a wave runs in parallel | Notes |
+|---|---|---|
+| Claude Code | Task tool, one subagent per node (`general-purpose`, or a custom agent in `.claude/agents/`) | the orchestrator writes the ledger; subagents return results only |
+| OpenCode | the `general` subagent via the task tool | custom subagent types may not be spawnable |
+| Codex | subagents only when explicitly asked in the prompt | otherwise SOLO, wave by wave |
+| claude.ai / ChatGPT / Cursor / Gemini CLI / Antigravity | no confirmed subagents | SOLO lane, one node at a time, same ledger |
+| API | one request per node with its route | concurrency = your own client's limit, still capped by CAPS |

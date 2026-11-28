@@ -78,3 +78,43 @@ re-run stayed at TRY 1. The merge declares `FANOUT: s=6`, so a missing or
 extra item is a lint error, and `DEPS: s.*` means it waits for all six.
 The merge is fast/med, not frontier: six rows with no conflicting sources
 left after the answer.
+
+## Example 3 — planned run, a conditional fix, a crash and a restart
+
+**Ask:** "Check our three landing pages for broken links, fix any that are
+broken in the CMS draft, then publish the drafts." The plan is written
+first. Each check records its finding as `RESULT: broken=<n>`; the fix node's
+WHEN reads those findings, so it runs only if a checker finds broken links
+(the example's WHEN requires all three pages broken — write one fix node per
+page, `WHEN: chk.2.broken>0`, to fix pages independently); publish is
+a gated side effect with a KEY. The session dies while `pub` is running.
+
+<!-- ledger -->
+```
+CAPS | total=6 | concurrent=3 | depth=1 | approver=contract (field 9)
+PLAN-NODE chk.* | DEPS: - | GATE: AUTO
+PLAN-NODE fix | DEPS: chk.* | GATE: AUTO | WHEN: chk.1.broken>0, chk.2.broken>0, chk.3.broken>0
+PLAN-NODE pub | DEPS: chk.*,fix | GATE: PER-ACTION
+NODE chk.1 | STATUS: verified | DEPS: - | ARTIFACT: checks/links-1.log (0 broken) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent | RESULT: broken=0
+NODE chk.2 | STATUS: verified | DEPS: - | ARTIFACT: checks/links-2.log (0 broken) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent | RESULT: broken=0
+NODE chk.3 | STATUS: verified | DEPS: - | ARTIFACT: checks/links-3.log (0 broken) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent | RESULT: broken=0
+NODE fix | STATUS: skipped | DEPS: chk.1,chk.2,chk.3 | ARTIFACT: - | GATE: AUTO | WHEN: chk.1.broken>0, chk.2.broken>0, chk.3.broken>0 | REASON: condition
+GATE-RECORD | action=publish 3 landing-page drafts | tier=PER-ACTION | approver=jonathan | ts=2026-11-28T15:00Z | result=approved | node=pub
+NODE pub | STATUS: pending | DEPS: chk.1,chk.2,chk.3,fix | ARTIFACT: - | GATE: PER-ACTION | KEY: publish drafts 41,42,43 -> cms | TOOLS: cms-publish | ROUTE: n/a | TRY: 0
+RUNNING pub | by=worker-1 | until=2026-11-28T15:10Z
+RESTART | at=12 | by=orchestrator (new session) | ts=2026-11-28T15:40Z
+NODE pub | STATUS: failed | DEPS: chk.1,chk.2,chk.3,fix | ARTIFACT: logs/session-1-ended.txt | ROUTE: n/a | TRY: 1 | REASON: crash
+NODE pub | STATUS: blocked | DEPS: chk.1,chk.2,chk.3,fix | ARTIFACT: logs/cms-history.json (drafts 41,42 published 15:03; 43 not) | ROUTE: n/a | TRY: 1 | REASON: gate | SENT: unknown
+PAUSE q1 | ASK: 2 of 3 drafts went live before the crash; publish only draft 43? | FOR: node=pub | DECIDER: user
+RESUME q1 | ANSWER: yes, 43 only | BY: jonathan | TS: 2026-11-28T15:45Z
+GATE-RECORD | action=publish draft 43 only | tier=PER-ACTION | approver=jonathan | ts=2026-11-28T15:45Z | result=approved | node=pub | resume=q1
+NODE pub | STATUS: verified | DEPS: chk.1,chk.2,chk.3,fix | ARTIFACT: logs/cms-history.json (41,42,43 live, each once) | ROUTE: n/a | TRY: 2 | JUDGE: user
+```
+<!-- ledger -->
+
+What the records prevent: `fix` never ran because its condition was false,
+and it says so. After the crash, the RESTART waited out nothing (the lease
+had expired at 15:10) and the KEY lookup showed a half-done publish, so
+`SENT: unknown` stopped a blind re-publish; the person decided, a fresh
+approval covered only draft 43, and the CMS history is the artifact. Re-sending all three would have published
+41 and 42 twice.

@@ -161,9 +161,34 @@ class Handoff(unittest.TestCase):
             self.assertIn("jail-handoff", p.stderr)
 
 
+class Resume(unittest.TestCase):
+    def test_modes_and_detection(self):
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "run1"))
+        open(os.path.join(d, "run1", "ledger.md"), "w").write(
+            "NODE a | STATUS: pending | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0\n")
+        ev = {"hook_event_name": "SessionStart", "cwd": d}
+        p, _ = run("resume_nudge", ev, "off")
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+        p, _ = run("resume_nudge", ev, "warn")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("run1/ledger.md", p.stdout)
+        self.assertIn("RESTART", p.stdout)
+
+    def test_finished_run_is_quiet(self):
+        d = tempfile.mkdtemp()
+        open(os.path.join(d, "ledger.md"), "w").write(
+            "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n")
+        p, _ = run("resume_nudge", {"cwd": d}, "warn")
+        self.assertEqual((p.returncode, p.stdout), (0, ""))
+
+    def test_malformed(self):
+        self.assertEqual(run("resume_nudge", None, "warn", raw="zzz")[0].returncode, 0)
+
+
 class Perf(unittest.TestCase):
     def test_off_fast(self):
-        for h in ("quarantine_guard", "approval_gate", "verify_gate", "handoff_nudge"):
+        for h in ("quarantine_guard", "approval_gate", "verify_gate", "handoff_nudge", "resume_nudge"):
             best = 9
             for _ in range(3):
                 t = time.time()

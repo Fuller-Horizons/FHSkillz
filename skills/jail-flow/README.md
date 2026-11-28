@@ -2,7 +2,7 @@
 
 It runs a whole job from start to finish by calling four other skills in order.
 
-Part of the **[FHSkillz](../../README.md)** collection. Version 1.1.0.
+Part of the **[FHSkillz](../../README.md)** collection. Version 1.2.0.
 
 ## What it does
 

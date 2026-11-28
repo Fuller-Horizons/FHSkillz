@@ -29,6 +29,28 @@ looks like a record and doesn't parse is an error.
   NODE fields also: FANOUT: <prefix>=<count> (on the merge node; items are
   <prefix>.1..N, DEPS may say <prefix>.*), SUBFLOW: <child ledger path> (depth 1).
 
+  RESTART | at=<last line read> | by=<who> | ts=<ISO>
+  RUNNING <node> | by=<agent> | until=<ISO lease end>
+  FORK | to=<child ledger> | from=<line> | why=<the one change>
+  PLAN-NODE <id> | DEPS: <> | GATE: <> [| WHEN: x=verified,...] [| LOOP: max=<n> until=<test>] [| FANOUT: p=<n>]
+  PLAN-CHANGE | add=<ids> | drop=<ids> | approver=<person> | ts=<ISO>
+  NODE fields also: KEY: <what + to whom> (gated nodes), SENT: yes|no|unknown
+  (on the block after a failed side effect), WHEN, LOOP, ITER: <n>,
+  MERGE: incremental; STAGE field SNAP: <state file>#<8-hex hash>.
+
+Resume rules: after RESTART a node that was RUNNING first records a crash
+(or a gate block), verified work isn't re-run, a lease still valid at the
+restart is an error; at most CAPS concurrent RUNNING at once; every RUNNING
+closes by --final. Side effects carry a KEY, no two nodes share one, and a
+failed one records SENT before any re-send (never after SENT: yes|unknown).
+SNAP hashes must match the ledger state before the record (and the file,
+with --root). Plan rules: PLAN-NODEs come before work; every NODE is
+planned (or added by a PLAN-CHANGE a named person approved), keeps the
+planned DEPS, a GATE at least the planned one, and its WHEN/LOOP/FANOUT;
+the plan is acyclic and within CAPS. A WHEN node runs only while its
+condition holds and is `skipped | REASON: condition` otherwise; ITER climbs
+by 1 up to LOOP max; an incremental merge ends after its last item.
+
 Pause rules: RESUME follows its PAUSE, once, BY a named person (never the
 agent), with a clock TS; a paused node is not dispatched until resumed; at
 --final an unanswered PAUSE needs its node/stage closed blocked. Also: CAPS
@@ -84,13 +106,14 @@ Usage:  ledger-lint.py FILE|- [--flow] [--final] [--root DIR]
 Exit: 0 pass · 1 errors · 2 usage/IO/no records. Stdlib only.
 """
 import argparse
+import json
 import os
 import re
 import sys
 
-NODE_STATUS = {"pending", "verified", "blocked", "failed"}
-STAGE_STATUS = NODE_STATUS | {"skipped"}
-NODE_REASON = {"check", "judge", "crash", "no-artifact", "brief", "gate", "input"}
+NODE_STATUS = {"pending", "verified", "blocked", "failed", "skipped"}
+STAGE_STATUS = NODE_STATUS
+NODE_REASON = {"check", "judge", "crash", "no-artifact", "brief", "gate", "input", "condition"}
 ATTEMPT_REASONS = {"check", "judge", "crash", "no-artifact"}
 STAGES = ["contract", "prompt", "orchestrate", "verify"]
 TIERS = {"frontier", "fast"}
@@ -105,7 +128,7 @@ WEAK = re.compile(r"^\s*(-+|—|\.+|\?+|<.*>)\s*$|placeholder|\btbd\b|\btodo\b|\
                   r"\bunknown\b|agent says|says done|said done|^\s*n/a\s*$", re.I)
 SIDEFX_TOOLS = re.compile(r"send|email|mail|publish|post|deploy|transfer|payment|\bpay\b|stripe|"
                           r"delete|\brm\b|push|commit|purchase|charge|sms|tweet|slack|webhook|upload|s3", re.I)
-RECORD = re.compile(r"(?:^|[\s`>*-])(NODE|STAGE)\s+([A-Za-z0-9_.-]+)\s*\|(.*)$")
+RECORD = re.compile(r"(?:^|[\s`>*]|- )(NODE|STAGE)\s+([A-Za-z0-9_.-]+)\s*\|(.*)$")
 GATE_RE = re.compile(r"(?:^|[\s`>*-])GATE-RECORD\s*\|(.*)$")
 LOOKS_LIKE = re.compile(r"(?i)\b(node|stage)\b[^|\n]*\|\s*status\s*:")
 PATHLIKE = re.compile(r"^[\w.\-/]+\.[A-Za-z0-9]{1,8}$|^[\w.\-]+/[\w.\-/]+$")
@@ -166,6 +189,11 @@ def parse(text):
             k, v = part.split(":", 1)
             fields[k.strip().upper()] = v.strip()
         records.append((kind, rid, fields, n))
+    for k, rid, fields, n in records:
+        it = fields.get("ITER", "")
+        if k == "NODE" and it.isdigit() and int(it) >= 2 and "REWORK" not in fields:
+            fields["REWORK"] = "1"
+            fields["_ITER"] = it
     ids = {rid for k, rid, _, _ in records if k == "NODE"}
     for k, rid, fields, n in records:
         if "DEPS" in fields and ".*" in fields["DEPS"]:
@@ -215,6 +243,10 @@ def one_step(prev, new):
 def lint(text, flow=False, final=False, root=None):
     records, gates, errors = parse(text)
     if not records and not gates:
+        if re.search(r"(?m)^\s*`?PLAN-NODE\s", text):
+            info = {"unchecked": 0}
+            wave2_checks(text, [], [], {}, {}, {}, False, False, root, errors, info)
+            return {}, errors, info
         return None, ["no NODE, STAGE or GATE-RECORD records found"], {}
     flow = flow or any(k == "STAGE" for k, _, _, _ in records)
     info = {"unchecked": 0}
@@ -253,8 +285,10 @@ def lint(text, flow=False, final=False, root=None):
             r = reason.lower()
             if "DEPS" not in f:
                 errors.append(f"{where}: missing DEPS (use '-' for none)")
-            if status in ("failed", "blocked") and not r:
+            if status in ("failed", "blocked", "skipped") and not r:
                 errors.append(f"{where}: {status} needs a REASON")
+            if status == "skipped" and r and r != "condition":
+                errors.append(f"{where}: a NODE is skipped only with REASON: condition (its WHEN was false)")
             if status in ("pending", "verified") and r:
                 errors.append(f"{where}: REASON only belongs on failed/blocked")
             if r and r not in NODE_REASON:
@@ -316,7 +350,7 @@ def lint(text, flow=False, final=False, root=None):
 
     # ---- node histories ----
     nodes_hist = {rid: h for (k, rid), h in history.items() if k == "NODE"}
-    first_verified = {rid: next((n for s, f, n in h if s == "verified"), None) for rid, h in nodes_hist.items()}
+    first_verified = {rid: next((n for s, f, n in h if s in ("verified", "skipped")), None) for rid, h in nodes_hist.items()}
     for rid, hist in nodes_hist.items():
         gate = why = tools = None
         deps0 = None
@@ -327,6 +361,9 @@ def lint(text, flow=False, final=False, root=None):
         pre_block_route = None
         last_route = None
         was_verified = False
+        incremental = any(f.get("MERGE", "").lower() == "incremental" for _, f, _ in hist)
+        when_terms = parse_when(next((f["WHEN"] for _, f, _ in hist if f.get("WHEN")), ""))
+        sent_yes = False
         last_fail_line = 0
         for i, (status, f, n) in enumerate(hist):
             where = f"line {n} (NODE {rid})"
@@ -380,12 +417,14 @@ def lint(text, flow=False, final=False, root=None):
                 pre_block_route = rt or last_route
             is_attempt = status in ("failed", "verified") or (status == "blocked" and r in ATTEMPT_REASONS)
             dispatched = is_attempt or (t is not None and t >= 1 and not (status == "blocked" and r == "gate"))
-            if is_attempt:
+            if sent_yes and status == "verified" and t == prev_t:
+                dispatched = False
+            if is_attempt and not (incremental and status == "verified"):
                 series_attempts += 1
                 if series_attempts > 2:
                     errors.append(f"{where}: more than 2 attempts for this node (one try + one retry)")
             if is_attempt and last_failed and t is not None and last_failed[1] is not None and t == last_failed[1] \
-                    and not reset and f.get("REWORK") != "1":
+                    and not reset and f.get("REWORK") != "1" and not (sent_yes and status == "verified"):
                 errors.append(f"{where}: attempt after a failure keeps TRY {t} — every new attempt is TRY + 1")
             if is_attempt and last_failed and t is not None and last_failed[1] is not None and t == last_failed[1] + 1:
                 if last_failed[0] and not rt:
@@ -398,16 +437,19 @@ def lint(text, flow=False, final=False, root=None):
             if was_verified and status != "verified" and f.get("REWORK") != "1":
                 errors.append(f"{where}: verified node re-opened without REWORK: 1")
             if was_verified and status == "verified" and f.get("REWORK") != "1" and is_attempt and i > 0 \
-                    and hist[i - 1][0] == "verified":
+                    and hist[i - 1][0] == "verified" and not incremental:
                 errors.append(f"{where}: verified node re-run without REWORK: 1")
             if status == "verified":
                 was_verified = True
             elif f.get("REWORK") == "1":
                 was_verified = False
-            if dispatched or status == "verified":
+            if (dispatched or status == "verified") and not incremental:
                 for d in [x.strip() for x in deps.split(",") if x.strip()] if deps not in ("-", "none", "") else []:
                     fv = first_verified.get(d)
-                    if d in nodes_hist and (fv is None or fv > n):
+                    by_when = any(t[0] == d and t[1] is None and t[2] == "=" and
+                                  any(m < n and status_of(g) == t[3] for _, g, m in [(None, gg, mm) for _, gg, mm in nodes_hist.get(d, [])])
+                                  for t in when_terms)
+                    if d in nodes_hist and (fv is None or fv > n) and not by_when:
                         errors.append(f"{where}: dispatched/verified before dependency {d!r} was verified")
             if dispatched and gate == "NEVER":
                 errors.append(f"{where}: NEVER node was dispatched")
@@ -421,6 +463,8 @@ def lint(text, flow=False, final=False, root=None):
                         status == "blocked" and r == "gate"):
                     errors.append(f"{where}: gated node after a failed/crashed attempt must go `blocked | REASON: gate` "
                                   f"until a human confirms whether the action ran")
+            if status == "blocked" and r == "gate":
+                sent_yes = f.get("SENT", "").lower() == "yes"
             if status == "failed" or (status == "blocked" and r in ATTEMPT_REASONS) or \
                     (status == "blocked" and r == "gate" and gate in ("PER-ACTION", "BATCHABLE")):
                 if not (status == "blocked" and r == "gate"):
@@ -533,7 +577,7 @@ def lint(text, flow=False, final=False, root=None):
         if orch and orch[0] == "verified":
             if not nodes:
                 errors.append(f"line {orch[2]} (STAGE orchestrate): verified with no NODE records")
-            pend = [rid for rid, (s, f, n) in nodes.items() if s != "verified" and rid not in close_nodes]
+            pend = [rid for rid, (s, f, n) in nodes.items() if s not in ("verified", "skipped") and rid not in close_nodes]
             if pend:
                 errors.append(f"line {orch[2]} (STAGE orchestrate): verified while nodes are not verified: {', '.join(sorted(pend))}")
         vh = history.get(("STAGE", "verify"), [])
@@ -560,6 +604,7 @@ def lint(text, flow=False, final=False, root=None):
                     errors.append(f"line {m} (STAGE verify): passed after a failure with no rework (NODE records and a verified orchestrate) in between")
 
     extra_checks(text, records, gates, nodes_hist, latest, deps, flow, final, root, errors, info)
+    wave2_checks(text, records, gates, nodes_hist, latest, deps, flow, final, root, errors, info)
 
     # ---- exit test ----
     if final:
@@ -574,9 +619,10 @@ def lint(text, flow=False, final=False, root=None):
                 errors.append(f"--final: line {n} GATE-RECORD still pending — the action can't run or close as approved")
             elif res == "denied" and kv.get("performed", "").lower() != "no":
                 errors.append(f"--final: line {n} GATE-RECORD denied — add performed=no to show the action did not run")
-        if len(nodes) > 1 and all(s == "verified" for s, _, _ in nodes.values()):
+        live = {x: v for x, v in nodes.items() if v[0] != "skipped"}
+        if len(live) > 1 and all(s == "verified" for s, _, _ in live.values()):
             depended = {d for ids in deps.values() for d in ids}
-            sinks = [x for x in nodes if x not in depended]
+            sinks = [x for x in live if x not in depended]
             if len(sinks) != 1:
                 errors.append(f"--final: {len(sinks)} end nodes ({', '.join(sorted(sinks))}) — record the merge as one node that depends on the rest")
         if flow and stages:
@@ -784,12 +830,389 @@ def extra_checks(text, records, gates, nodes_hist, latest, deps, flow, final, ro
     vh = [(status_of(g), g, n) for k, r, g, n in records if k == "STAGE" and r == "verify"]
     for s_, g, n in vh:
         a = g.get("ARTIFACT", "")
-        if s_ == "verified" and re.search(r"pass.with.flags", a, re.I) and re.search(r"criteri|done.check", a, re.I):
+        if s_ == "verified" and re.search(r"pass.with.flags", a, re.I) and re.search(r"criteri|done.check", a, re.I) \
+                and not re.search(r"\bno flags?\b|\bnone of the flags\b|(does ?n[o']t|not|never) touch", a, re.I):
             errors.append(f"line {n} (STAGE verify): PASS-WITH-FLAGS on a done-check criterion is a failed verify")
     if vh and vh[-1][0] == "blocked" and not any(s_ == "failed" for s_, _, _ in vh):
         why = vh[-1][1].get("REASON", "").lower()
         if not re.search(r"awaiting|input|stop|partial", why):
             errors.append(f"line {vh[-1][2]} (STAGE verify): closed blocked without a verdict — run verify, or give REASON: awaiting <stage> / input")
+
+
+W2_RE = re.compile(r"(?:^|[\s`>*-])(RESTART|RUNNING|FORK|FORKED|PLAN-NODE|PLAN-CHANGE)\b\s*([A-Za-z0-9_.*-]*)\s*\|(.*)$")
+GATE_RANK_W2 = {"AUTO": 0, "BATCHABLE": 1, "PER-ACTION": 2, "NEVER": 3}
+
+
+def snapshot_state(text, upto_line=None):
+    """Canonical run state from the records before `upto_line` (all if None)."""
+    keep = text.splitlines()[: (upto_line - 1) if upto_line else None]
+    recs, _, _ = parse("\n".join(keep))
+    nodes, stages = {}, {}
+    for k, rid, f, n in recs:
+        tgt = nodes if k == "NODE" else stages
+        st = status_of(f)
+        cur = tgt.setdefault(rid, {})
+        cur["status"] = st
+        if k == "NODE":
+            cur["artifact"] = f.get("ARTIFACT", "-")
+            if "TRY" in f:
+                cur["try"] = f["TRY"]
+    pauses, resumed = set(), set()
+    for raw in keep:
+        m = PAUSE_RE.search(raw.strip().rstrip("`").strip())
+        if m and m.group(1) == "PAUSE":
+            pauses.add(m.group(2))
+        elif m and m.group(1) == "RESUME":
+            resumed.add(m.group(2))
+    return {"nodes": nodes, "stages": stages, "open_pauses": sorted(pauses - resumed)}
+
+
+def state_hash(state):
+    import hashlib
+    return hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:8]
+
+
+WHEN_TERM = re.compile(r"^([A-Za-z0-9_-]+(?:\.\d+)?)(?:\.([A-Za-z_][\w-]*))?\s*(!=|>=|<=|=|>|<)\s*(.+)$")
+
+
+def parse_when(cond):
+    """`x=verified`, `x.broken>0`, `x.lang!=en` → (node, key|None, op, value)."""
+    out = []
+    for part in [c.strip() for c in re.split(r"[,;]| and ", cond) if c.strip()]:
+        m = WHEN_TERM.match(part)
+        if m:
+            node, key, op, val = m.groups()
+            if key is None and node.count(".") == 1 and not node.split(".")[1].isdigit():
+                node, key = node.split(".")
+            out.append((node, key, op, val.strip().lower()))
+    return out
+
+
+def parse_result(v):
+    out = {}
+    for part in re.split(r"[;,]", v or ""):
+        if "=" in part:
+            k, val = part.split("=", 1)
+            out[k.strip().lower()] = val.strip().lower()
+    return out
+
+
+def term_true(term, status, result):
+    node, key, op, val = term
+    have = status if key is None else result.get(key.lower())
+    if have is None:
+        return False
+    try:
+        a, b = float(have), float(val)
+    except ValueError:
+        a, b = have, val
+        if op in (">", "<", ">=", "<="):
+            return False
+    return {"=": a == b, "!=": a != b, ">": a > b, "<": a < b, ">=": a >= b, "<=": a <= b}[op]
+
+
+def _pauses(lines):
+    out = {}
+    for n, raw in enumerate(lines, 1):
+        m = PAUSE_RE.search(raw.strip().rstrip("`").strip())
+        if m and m.group(1) == "PAUSE":
+            out.setdefault(m.group(2), (kv_fields(m.group(3), ":"), n))
+    return out
+
+
+def _resume_line(lines, pid):
+    for n, raw in enumerate(lines, 1):
+        m = PAUSE_RE.search(raw.strip().rstrip("`").strip())
+        if m and m.group(1) == "RESUME" and m.group(2) == pid:
+            f = kv_fields(m.group(3), ":")
+            if f.get("BY", "").strip().lower() not in NOBODY:
+                return n
+    return None
+
+
+def wave2_checks(text, records, gates, nodes_hist, latest, deps, flow, final, root, errors, info):
+    lines = text.splitlines()
+    w2 = []
+    for n, raw in enumerate(lines, 1):
+        m = W2_RE.search(raw.strip().rstrip("`").strip())
+        if m:
+            kind, rid, rest = m.group(1), m.group(2), m.group(3)
+            sep = ":" if kind == "PLAN-NODE" else "="
+            w2.append((kind, rid, kv_fields(rest, sep), n))
+    first_node = min((n for k, _, _, n in records if k == "NODE"), default=None)
+    caps = {"total": 5, "concurrent": 3}
+    for raw in lines:
+        m = CAPS_RE.search(raw.strip())
+        if m:
+            c = kv_fields(m.group(1), "=")
+            for k in caps:
+                if c.get(k, "").isdigit():
+                    caps[k] = int(c[k])
+
+    # ---- plan ----
+    plan, plan_lines, added, dropped = {}, {}, {}, {}
+    for kind, rid, f, n in w2:
+        if kind == "PLAN-NODE":
+            if rid in plan:
+                errors.append(f"line {n} (PLAN-NODE {rid}): planned twice")
+            plan[rid] = f
+            plan_lines[rid] = n
+            if first_node and n > first_node and rid not in added:
+                errors.append(f"line {n} (PLAN-NODE {rid}): added after work started without an approved PLAN-CHANGE")
+        elif kind == "PLAN-CHANGE":
+            who = f.get("approver", "-").strip().lower()
+            if who in NOBODY:
+                errors.append(f"line {n} (PLAN-CHANGE): needs approver=<a named person> — the agent can't change its own plan")
+            if not ISO.match(f.get("ts", "")):
+                errors.append(f"line {n} (PLAN-CHANGE): needs ts=<ISO 8601>")
+            for x in [i.strip() for i in f.get("add", "").split(",") if i.strip() and i.strip() != "-"]:
+                added[x] = n
+            for x in [i.strip() for i in f.get("drop", "").split(",") if i.strip() and i.strip() != "-"]:
+                dropped[x] = n
+    if plan:
+        def planned(nid):
+            if nid in plan:
+                return plan[nid]
+            for pid, f in plan.items():
+                if pid.endswith(".*") and nid.startswith(pid[:-1]) and nid[len(pid) - 1:].isdigit():
+                    return f
+            return None
+        for pid, f in plan.items():
+            if "DEPS" not in f or "GATE" not in f:
+                errors.append(f"line {plan_lines[pid]} (PLAN-NODE {pid}): needs DEPS and GATE")
+            for d in [x.strip() for x in f.get("DEPS", "-").split(",") if x.strip() and x.strip() != "-"]:
+                if d not in plan and not any(p.endswith(".*") and d.startswith(p[:-1]) for p in plan) and not d.endswith(".*"):
+                    errors.append(f"line {plan_lines[pid]} (PLAN-NODE {pid}): DEPS names unplanned node {d!r}")
+        # cycle check on the plan
+        g = {pid: [x.strip() for x in f.get("DEPS", "-").split(",") if x.strip() and x.strip() != "-"] for pid, f in plan.items()}
+        seen = {}
+
+        def visit(u, path):
+            seen[u] = 1
+            for v in g.get(u, []):
+                if seen.get(v) == 1:
+                    errors.append(f"plan cycle: {' -> '.join(path + [u, v])}")
+                elif v in g and not seen.get(v):
+                    visit(v, path + [u])
+            seen[u] = 2
+        for u in g:
+            if not seen.get(u):
+                visit(u, [])
+        fan = {}
+        for f in plan.values():
+            m = re.match(r"\s*([\w-]+)\s*=\s*(\d+)", f.get("FANOUT", ""))
+            if m:
+                fan[m.group(1)] = int(m.group(2))
+        size = 0
+        for p in plan:
+            if p in dropped:
+                continue
+            size += fan.get(p[:-2], 1) if p.endswith(".*") else 1
+        if size > caps["total"]:
+            errors.append(f"the plan has {size} nodes (fan-out items counted from FANOUT), over the cap of {caps['total']} — add an approved CAPS line")
+        for nid, hist in nodes_hist.items():
+            pf = planned(nid)
+            n0 = hist[0][2]
+            if pf is None:
+                errors.append(f"line {n0} (NODE {nid}): not in the plan — add it with an approved PLAN-CHANGE first")
+                continue
+            if nid in dropped and any(n > dropped[nid] and (s_ in ("verified", "failed")) for s_, f, n in hist):
+                errors.append(f"NODE {nid}: dispatched after PLAN-CHANGE dropped it (line {dropped[nid]})")
+            pd = sorted(x.strip() for x in pf.get("DEPS", "-").split(",") if x.strip() and x.strip() != "-")
+            pd_exp = []
+            for d in pd:
+                if d.endswith(".*"):
+                    pd_exp += sorted(i for i in nodes_hist if i.startswith(d[:-1]) and i[len(d) - 1:].isdigit())
+                else:
+                    pd_exp.append(d)
+            nd = sorted(deps.get(nid, []))
+            if sorted(pd_exp) != nd:
+                errors.append(f"line {n0} (NODE {nid}): DEPS {','.join(nd) or '-'} differ from the plan ({','.join(pd) or '-'})")
+            g_plan = GATE_NORM.get(pf.get("GATE", "").lower(), "")
+            g_node = next((GATE_NORM.get(f.get("GATE", "").lower(), "") for _, f, _ in hist if f.get("GATE")), "")
+            if g_plan and g_node and GATE_RANK_W2.get(g_node, 0) < GATE_RANK_W2.get(g_plan, 0):
+                errors.append(f"line {n0} (NODE {nid}): GATE {g_node} is below the planned {g_plan}")
+            for key in ("WHEN", "LOOP", "FANOUT"):
+                if pf.get(key) and not any(f.get(key) for _, f, _ in hist):
+                    errors.append(f"line {n0} (NODE {nid}): the plan gives {key}: {pf[key]} — carry it on the node")
+
+    # ---- WHEN / skipped ----
+    status_at = {}
+    for k, rid, f, n in records:
+        if k == "NODE":
+            status_at.setdefault(rid, []).append((n, status_of(f)))
+
+    def status_before(nid, line):
+        st = ""
+        for n, s_ in status_at.get(nid, []):
+            if n < line:
+                st = s_
+        return st
+
+    def result_before(nid, line):
+        res = {}
+        for s_, f, n in nodes_hist.get(nid, []):
+            if n < line and f.get("RESULT"):
+                res = parse_result(f["RESULT"])
+        return res
+
+    def holds(conds, line):
+        return all(term_true(t, status_before(t[0], line), result_before(t[0], line)) for t in conds)
+    for nid, hist in nodes_hist.items():
+        when = next((f["WHEN"] for _, f, _ in hist if f.get("WHEN")), "")
+        conds = parse_when(when)
+        for s_, f, n in hist:
+            t = f.get("TRY", "")
+            dispatched = s_ in ("verified", "failed") or (t.isdigit() and int(t) >= 1 and s_ not in ("blocked", "skipped"))
+            if conds and dispatched and not holds(conds, n):
+                errors.append(f"line {n} (NODE {nid}): dispatched while its WHEN ({when}) is false")
+                break
+            if s_ == "skipped":
+                if not conds:
+                    errors.append(f"line {n} (NODE {nid}): skipped without a WHEN — only conditional nodes are skipped")
+                elif holds(conds, n):
+                    errors.append(f"line {n} (NODE {nid}): skipped although its WHEN ({when}) is true")
+        # LOOP / ITER
+        loop = next((f["LOOP"] for _, f, _ in hist if f.get("LOOP")), "")
+        mx = re.search(r"max\s*=\s*(\d+)", loop)
+        iters = [(int(f["ITER"]), n) for _, f, n in hist if f.get("ITER", "").isdigit()]
+        if iters and not loop:
+            errors.append(f"line {iters[0][1]} (NODE {nid}): ITER without a LOOP: max=<n> until=<test>")
+        prev = 1
+        for it, n in iters:
+            if it not in (prev, prev + 1):
+                errors.append(f"line {n} (NODE {nid}): ITER {it} skips from {prev}")
+            if mx and it > int(mx.group(1)):
+                errors.append(f"line {n} (NODE {nid}): ITER {it} is over LOOP max={mx.group(1)} — stop and report")
+            prev = max(prev, it)
+        if loop and not re.search(r"until\s*=", loop):
+            errors.append(f"NODE {nid}: LOOP needs until=<the test that ends it>")
+        # incremental merge must finish after every item
+        if any(f.get("MERGE", "").lower() == "incremental" for _, f, _ in hist):
+            lastv = max((n for s_, f, n in hist if s_ == "verified"), default=0)
+            for d in deps.get(nid, []):
+                dv = max((n for s_, f, n in nodes_hist.get(d, []) if s_ == "verified"), default=0)
+                if lastv and dv > lastv:
+                    errors.append(f"NODE {nid}: incremental merge last verified (line {lastv}) before item {d} (line {dv})")
+
+    # ---- KEY (no double side effects) ----
+    keys = {}
+    for nid, hist in nodes_hist.items():
+        g = next((GATE_NORM.get(f.get("GATE", "").lower()) for _, f, _ in hist if f.get("GATE")), None)
+        key = next((f["KEY"] for _, f, _ in hist if f.get("KEY")), None)
+        if g in ("PER-ACTION", "BATCHABLE"):
+            disp = [n for s_, f, n in hist if s_ in ("verified", "failed") or (f.get("TRY", "").isdigit() and int(f["TRY"]) >= 1 and s_ != "blocked")]
+            if disp and not key:
+                errors.append(f"line {disp[0]} (NODE {nid}): a gated side effect needs KEY: <what + to whom> so a resume can tell if it already happened")
+            for i, (s_, f, n) in enumerate(hist):
+                if s_ == "blocked" and f.get("REASON", "").lower() == "gate" and i > 0 and \
+                        hist[i - 1][0] in ("failed", "blocked") and hist[i - 1][1].get("REASON", "").lower() != "gate":
+                    sent = f.get("SENT", "").lower()
+                    if sent not in ("yes", "no", "unknown"):
+                        errors.append(f"line {n} (NODE {nid}): after a failed side effect record SENT: yes|no|unknown (checked against KEY)")
+                    later = [g2 for g2 in hist[i + 1:] if g2[0] in ("verified", "failed")]
+                    asked = later and any(
+                        pf.get("FOR", "").strip() == f"node={nid}" and n < rl < later[0][2]
+                        for pid, (pf, pl) in _pauses(lines).items() for rl in [_resume_line(lines, pid)] if rl)
+                    if later and sent in ("yes", "unknown") and later[0][1].get("TRY") != f.get("TRY") and not asked:
+                        errors.append(f"line {later[0][2]} (NODE {nid}): re-sent although SENT: {sent} — confirm with the person, don't repeat it")
+        if key:
+            if key in keys and keys[key] != nid:
+                errors.append(f"NODE {nid}: KEY {key!r} already used by {keys[key]} — the same side effect twice")
+            keys.setdefault(key, nid)
+
+    # ---- RUNNING leases, RESTART, FORK ----
+    events = sorted([(n, "rec", (k, rid, f)) for k, rid, f, n in records] +
+                    [(n, kind, (rid, f)) for kind, rid, f, n in w2 if kind in ("RUNNING", "RESTART", "FORK", "FORKED")])
+    open_runs, max_open = {}, 0
+    for n, kind, data in events:
+        if kind == "RUNNING":
+            rid, f = data
+            if rid not in nodes_hist:
+                errors.append(f"line {n} (RUNNING {rid}): unknown node")
+            if not ISO.match(f.get("until", "")):
+                errors.append(f"line {n} (RUNNING {rid}): needs until=<ISO 8601 lease end>")
+            if f.get("by", "").strip().lower() in ("", "-"):
+                errors.append(f"line {n} (RUNNING {rid}): needs by=<which agent holds it>")
+            open_runs[rid] = (n, f.get("until", ""))
+            max_open = max(max_open, len(open_runs))
+        elif kind == "rec":
+            k, rid, f = data
+            if k == "NODE" and rid in open_runs and status_of(f) in ("verified", "failed", "blocked", "skipped"):
+                open_runs.pop(rid)
+        elif kind == "RESTART":
+            _, f = data
+            ts = f.get("ts", "")
+            if not ISO.match(ts):
+                errors.append(f"line {n} (RESTART): needs ts=<ISO 8601>")
+            at = f.get("at", "")
+            if at.lower() not in ("end", "last") and (not at.isdigit() or int(at) >= n):
+                errors.append(f"line {n} (RESTART): at={at or '?'} — give the last ledger line read before this one (or at=end)")
+            for rid, (rn, until) in open_runs.items():
+                if ISO.match(until) and ISO.match(ts) and ts < until:
+                    errors.append(f"line {n} (RESTART): {rid} may still be running elsewhere (lease until {until}) — wait or confirm first")
+            for rid, (rn, until) in list(open_runs.items()):
+                nxt = next(((s_, g2, m) for s_, g2, m in nodes_hist.get(rid, []) if m > n), None)
+                if nxt and not (nxt[0] in ("failed", "blocked") and nxt[1].get("REASON", "").lower() in ("crash", "gate")):
+                    errors.append(f"line {nxt[2]} (NODE {rid}): first record after RESTART for a node that was running must be `failed | REASON: crash` (or `blocked | REASON: gate` for a side effect)")
+            for rid, hist in nodes_hist.items():
+                before = [s_ for s_, g2, m in hist if m < n]
+                if before and before[-1] == "verified":
+                    for s_, g2, m in hist:
+                        if m > n and s_ in ("verified", "failed") and g2.get("REWORK") != "1" and \
+                                g2.get("MERGE", "").lower() != "incremental":
+                            errors.append(f"line {m} (NODE {rid}): re-run after RESTART although it was verified — resume skips verified work")
+                            break
+            open_runs.clear()
+        elif kind == "FORK":
+            _, f = data
+            frm = f.get("from", "")
+            if not frm.isdigit() or int(frm) >= n or not RECORD.search(lines[int(frm) - 1].strip()):
+                errors.append(f"line {n} (FORK): from=<line> must point at an earlier NODE/STAGE record")
+            if not f.get("to"):
+                errors.append(f"line {n} (FORK): needs to=<child ledger path>")
+            elif root:
+                base = os.path.realpath(root)
+                p = os.path.realpath(os.path.join(base, f["to"]))
+                if os.path.commonpath([base, p]) != base or not os.path.isfile(p):
+                    errors.append(f"line {n} (FORK): child ledger {f['to']!r} not found under --root")
+                elif not re.search(r"FORKED\s*\|.*from=", open(p, encoding="utf-8").read()):
+                    errors.append(f"line {n} (FORK): child ledger {f['to']!r} doesn't start with FORKED | from=<parent>:<line>")
+            if not f.get("why"):
+                errors.append(f"line {n} (FORK): needs why=<the one change being tried>")
+    if max_open > caps["concurrent"]:
+        errors.append(f"{max_open} nodes RUNNING at once — over the concurrency cap of {caps['concurrent']}")
+    if final and open_runs:
+        for rid, (rn, _) in open_runs.items():
+            errors.append(f"--final: RUNNING {rid} (line {rn}) never closed — record how it ended")
+
+    # ---- SNAP on stage records (and CHECKPOINT lines in orchestrate-only runs) ----
+    cps = []
+    for n, raw in enumerate(lines, 1):
+        m = re.search(r"(?:^|[\s`>*])CHECKPOINT\s*\|(.*)$", raw.strip())
+        if m:
+            cps.append(("STAGE", "checkpoint", kv_fields(m.group(1), ":"), n))
+    for k, rid, f, n in list(records) + cps:
+        if k == "STAGE" and f.get("SNAP"):
+            ref, _, h = f["SNAP"].partition("#")
+            if not re.fullmatch(r"[0-9a-f]{8}", h or ""):
+                errors.append(f"line {n} (STAGE {rid}): SNAP needs <file>#<8-hex state hash> (ledger-snapshot.py prints it)")
+                continue
+            want = state_hash(snapshot_state(text, n))
+            if h != want:
+                errors.append(f"line {n} (STAGE {rid}): SNAP hash {h} doesn't match the ledger state before this line ({want}) — the snapshot or the ledger changed")
+            if root:
+                base = os.path.realpath(root)
+                p = os.path.realpath(os.path.join(base, ref.strip()))
+                if os.path.commonpath([base, p]) != base or not os.path.isfile(p):
+                    errors.append(f"line {n} (STAGE {rid}): SNAP file {ref!r} not found under --root")
+                else:
+                    try:
+                        got = state_hash(json.load(open(p, encoding="utf-8")))
+                    except (ValueError, OSError):
+                        got = "unreadable"
+                    if got != h:
+                        errors.append(f"line {n} (STAGE {rid}): SNAP file {ref} hashes to {got}, not {h}")
 
 
 SELFTEST = [
@@ -824,7 +1247,7 @@ SELFTEST = [
      "NODE s | STATUS: verified | DEPS: - | ARTIFACT: logs/send-2.log | TRY: 2 | JUDGE: independent\n"),
     ("gated-ok", "pass", ["--final"],
      "GATE-RECORD | action=send report | tier=PER-ACTION | approver=jonathan | ts=2026-11-26T15:00Z | result=approved | node=s\n"
-     "NODE s | STATUS: verified | DEPS: - | ARTIFACT: logs/sent.log | GATE: PER-ACTION | TOOLS: email | TRY: 1 | JUDGE: independent\n"),
+     "NODE s | STATUS: verified | DEPS: - | ARTIFACT: logs/sent.log | GATE: PER-ACTION | TOOLS: email | KEY: report->team@x | TRY: 1 | JUDGE: independent\n"),
     ("flow-good", "pass", ["--flow", "--final"],
      "GATE-RECORD | action=none | tier=AUTO | approver=- | ts=- | result=approved\n"
      "STAGE contract | STATUS: verified | ARTIFACT: contract.md\n"
@@ -894,8 +1317,8 @@ SELFTEST = [
      "NODE p | STATUS: verified | DEPS: - | ARTIFACT: logs/p2.log | TRY: 2 | JUDGE: self\n"),
     ("gated-crash-ok", "pass", ["--final"],
      "GATE-RECORD | action=pay | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=p\n"
-     "NODE p | STATUS: failed | DEPS: - | ARTIFACT: logs/p1.log | GATE: PER-ACTION | TRY: 1 | REASON: crash\n"
-     "NODE p | STATUS: blocked | DEPS: - | ARTIFACT: logs/p1.log | TRY: 1 | REASON: gate\n"
+     "NODE p | STATUS: failed | DEPS: - | ARTIFACT: logs/p1.log | GATE: PER-ACTION | KEY: pay inv-42 | TRY: 1 | REASON: crash\n"
+     "NODE p | STATUS: blocked | DEPS: - | ARTIFACT: logs/p1.log | TRY: 1 | REASON: gate | SENT: no\n"
      "GATE-RECORD | action=pay (not sent per bank log) | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=p\n"
      "NODE p | STATUS: verified | DEPS: - | ARTIFACT: logs/p2.log | TRY: 2 | JUDGE: user\n"),
     ("caps-and-sidefx-order", "fail", ["exceed the cap of 5", "depends on gated node", "no real ARTIFACT"],
@@ -954,6 +1377,104 @@ SELFTEST = [
     ("gated-self-judge", "fail", ["can't confirm its own send"],
      "GATE-RECORD | action=deploy | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:00Z | result=approved | node=d\n"
      "NODE d | STATUS: verified | DEPS: - | ARTIFACT: logs/deploy.log | GATE: PER-ACTION | TRY: 1 | JUDGE: self\n"),
+    ("restart-good", "pass", ["--final"],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE b | STATUS: pending | DEPS: a | ARTIFACT: - | GATE: AUTO | TRY: 0\n"
+     "RUNNING b | by=worker-2 | until=2026-11-28T10:10Z\n"
+     "RESTART | at=3 | by=orchestrator | ts=2026-11-28T10:30Z\n"
+     "NODE b | STATUS: failed | DEPS: a | ARTIFACT: - | TRY: 1 | REASON: crash\n"
+     "NODE b | STATUS: verified | DEPS: a | ARTIFACT: b.md | TRY: 2 | JUDGE: self\n"),
+    ("restart-bad", "fail", ["may still be running", "must be `failed | REASON: crash`", "re-run after RESTART"],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE b | STATUS: pending | DEPS: a | ARTIFACT: - | GATE: AUTO | TRY: 0\n"
+     "RUNNING b | by=worker-2 | until=2026-11-28T11:00Z\n"
+     "RESTART | at=3 | by=orchestrator | ts=2026-11-28T10:30Z\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a2.md | TRY: 2 | JUDGE: self\n"
+     "NODE b | STATUS: verified | DEPS: a | ARTIFACT: b.md | TRY: 1 | JUDGE: self\n"),
+    ("running-cap", "fail", ["--final", "over the concurrency cap", "never closed"],
+     "".join(f"NODE n{i} | STATUS: pending | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0\nRUNNING n{i} | by=w{i} | until=2026-11-28T10:00Z\n" for i in range(4))),
+    ("snap-good", "pass", [],
+     "STAGE contract | STATUS: verified | ARTIFACT: contract.md\n"
+     "GATE-RECORD | action=none | tier=AUTO | approver=- | ts=- | result=approved\n"
+     "STAGE prompt | STATUS: verified | ARTIFACT: briefs.md | SNAP: state-prompt.json#{SNAP}\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("snap-bad", "fail", ["doesn't match the ledger state"],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "STAGE prompt | STATUS: verified | ARTIFACT: briefs.md | SNAP: state.json#deadbeef\n"),
+    ("key-rules", "fail", ["needs KEY", "already used by", "SENT: yes|no|unknown", "re-sent although SENT: yes"],
+     "GATE-RECORD | action=a | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:00Z | result=approved | node=s1\n"
+     "GATE-RECORD | action=b | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:00Z | result=approved | node=s2\n"
+     "GATE-RECORD | action=c | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:00Z | result=approved | node=s3\n"
+     "NODE s1 | STATUS: verified | DEPS: - | ARTIFACT: l1.log | GATE: PER-ACTION | TRY: 1 | JUDGE: user\n"
+     "NODE s2 | STATUS: verified | DEPS: - | ARTIFACT: l2.log | GATE: PER-ACTION | KEY: invoice 9 -> acme | TRY: 1 | JUDGE: user\n"
+     "NODE s3 | STATUS: failed | DEPS: - | ARTIFACT: l3.log | GATE: PER-ACTION | KEY: invoice 9 -> acme | TRY: 1 | REASON: crash\n"
+     "NODE s3 | STATUS: blocked | DEPS: - | ARTIFACT: l3.log | TRY: 1 | REASON: gate\n"
+     "NODE s4 | STATUS: failed | DEPS: - | ARTIFACT: l4.log | GATE: PER-ACTION | KEY: k4 | TRY: 1 | REASON: crash\n"
+     "NODE s4 | STATUS: blocked | DEPS: - | ARTIFACT: l4.log | TRY: 1 | REASON: gate | SENT: yes\n"
+     "GATE-RECORD | action=d | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:10Z | result=approved | node=s4\n"
+     "NODE s4 | STATUS: verified | DEPS: - | ARTIFACT: l4b.log | TRY: 2 | JUDGE: user\n"),
+    ("key-sent-yes-ok", "pass", ["--final"],
+     "GATE-RECORD | action=pay | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:00Z | result=approved | node=p\n"
+     "NODE p | STATUS: failed | DEPS: - | ARTIFACT: logs/p1.log | GATE: PER-ACTION | KEY: pay inv-42 | TRY: 1 | REASON: crash\n"
+     "NODE p | STATUS: blocked | DEPS: - | ARTIFACT: logs/bank.log (inv-42 found) | TRY: 1 | REASON: gate | SENT: yes\n"
+     "NODE p | STATUS: verified | DEPS: - | ARTIFACT: logs/bank.log (paid once, inv-42) | TRY: 1 | JUDGE: user\n"),
+    ("plan-rules", "fail", ["not in the plan", "differ from the plan", "below the planned", "can't change its own plan", "carry it on the node"],
+     "PLAN-NODE a | DEPS: - | GATE: AUTO\n"
+     "PLAN-NODE b | DEPS: a | GATE: PER-ACTION\n"
+     "PLAN-NODE c | DEPS: a | GATE: AUTO | WHEN: a=verified\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE b | STATUS: blocked | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0 | REASON: input\n"
+     "NODE c | STATUS: verified | DEPS: a | ARTIFACT: c.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "PLAN-CHANGE | add=x | approver=agent | ts=2026-11-28T09:00Z\n"
+     "NODE z | STATUS: verified | DEPS: - | ARTIFACT: z.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("plan-when-good", "pass", ["--final"],
+     "PLAN-NODE a | DEPS: - | GATE: AUTO\n"
+     "PLAN-NODE fix | DEPS: a | GATE: AUTO | WHEN: a=blocked\n"
+     "PLAN-NODE m | DEPS: a,fix | GATE: AUTO\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE fix | STATUS: skipped | DEPS: a | ARTIFACT: - | GATE: AUTO | WHEN: a=blocked | REASON: condition\n"
+     "NODE m | STATUS: verified | DEPS: a,fix | ARTIFACT: m.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("when-bad", "fail", ["dispatched while its WHEN", "skipped although its WHEN", "skipped without a WHEN"],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE b | STATUS: verified | DEPS: a | ARTIFACT: b.md | GATE: AUTO | WHEN: a=blocked | TRY: 1 | JUDGE: self\n"
+     "NODE c | STATUS: skipped | DEPS: a | ARTIFACT: - | GATE: AUTO | WHEN: a=verified | REASON: condition\n"
+     "NODE d | STATUS: skipped | DEPS: - | ARTIFACT: - | GATE: AUTO | REASON: condition\n"),
+    ("loop", "fail", ["over LOOP max=2"],
+     "NODE t | STATUS: verified | DEPS: - | ARTIFACT: s1.json (score 0.7) | GATE: AUTO | LOOP: max=2 until=score>=0.9 | TRY: 1 | JUDGE: self\n"
+     "NODE t | STATUS: pending | DEPS: - | ARTIFACT: - | ITER: 2 | TRY: 0\n"
+     "NODE t | STATUS: verified | DEPS: - | ARTIFACT: s2.json (score 0.8) | ITER: 2 | TRY: 1 | JUDGE: self\n"
+     "NODE t | STATUS: pending | DEPS: - | ARTIFACT: - | ITER: 3 | TRY: 0\n"
+     "NODE t | STATUS: verified | DEPS: - | ARTIFACT: s3.json (score 0.9) | ITER: 3 | TRY: 1 | JUDGE: self\n"),
+    ("incremental-merge-ok", "pass", ["--final"],
+     "NODE r.1 | STATUS: verified | DEPS: - | ARTIFACT: r1.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE m | STATUS: verified | DEPS: r.1,r.2 | ARTIFACT: m-1.md (1 of 2) | GATE: AUTO | MERGE: incremental | FANOUT: r=2 | TRY: 1 | JUDGE: self\n"
+     "NODE r.2 | STATUS: verified | DEPS: - | ARTIFACT: r2.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE m | STATUS: verified | DEPS: r.1,r.2 | ARTIFACT: m-2.md (2 of 2) | TRY: 1 | JUDGE: self\n"),
+    ("fork", "fail", ["must point at an earlier", "needs why"],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "FORK | to=fork-1.md | from=9\n"),
+    ("when-result", "pass", ["--final"],
+     "PLAN-NODE chk.* | DEPS: - | GATE: AUTO\n"
+     "PLAN-NODE fix.1 | DEPS: chk.1 | GATE: AUTO | WHEN: chk.1.broken>0\n"
+     "PLAN-NODE fix.2 | DEPS: chk.2 | GATE: AUTO | WHEN: chk.2.broken>0\n"
+     "PLAN-NODE m | DEPS: chk.1,chk.2,fix.1,fix.2 | GATE: AUTO\n"
+     "NODE chk.1 | STATUS: verified | DEPS: - | ARTIFACT: c1.json | GATE: AUTO | TRY: 1 | JUDGE: self | RESULT: broken=0\n"
+     "NODE chk.2 | STATUS: verified | DEPS: - | ARTIFACT: c2.json | GATE: AUTO | TRY: 1 | JUDGE: self | RESULT: broken=1\n"
+     "NODE fix.1 | STATUS: skipped | DEPS: chk.1 | ARTIFACT: - | GATE: AUTO | WHEN: chk.1.broken>0 | REASON: condition\n"
+     "NODE fix.2 | STATUS: verified | DEPS: chk.2 | ARTIFACT: drafts/p2.html | GATE: AUTO | WHEN: chk.2.broken>0 | TRY: 1 | JUDGE: self\n"
+     "NODE m | STATUS: verified | DEPS: chk.1,chk.2,fix.1,fix.2 | ARTIFACT: report.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("when-result-bad", "fail", ["dispatched while its WHEN", "skipped although its WHEN"],
+     "NODE chk | STATUS: verified | DEPS: - | ARTIFACT: c.json | GATE: AUTO | TRY: 1 | JUDGE: self | RESULT: broken=0\n"
+     "NODE fix | STATUS: verified | DEPS: chk | ARTIFACT: d.html | GATE: AUTO | WHEN: chk.broken>0 | TRY: 1 | JUDGE: self\n"
+     "NODE alt | STATUS: skipped | DEPS: chk | ARTIFACT: - | GATE: AUTO | WHEN: chk.broken=0 | REASON: condition\n"),
+    ("when-blocked-dep-ok", "pass", [],
+     "NODE a | STATUS: blocked | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0 | REASON: input\n"
+     "NODE fallback | STATUS: verified | DEPS: a | ARTIFACT: f.md | GATE: AUTO | WHEN: a=blocked | TRY: 1 | JUDGE: self\n"),
+    ("plan-fanout-size", "fail", ["the plan has 7 nodes"],
+     "PLAN-NODE r.* | DEPS: - | GATE: AUTO\nPLAN-NODE m | DEPS: r.* | GATE: AUTO | FANOUT: r=6\n"),
+    ("checkpoint-snap", "pass", [],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "CHECKPOINT | SNAP: state-wave1.json#{SNAP}\n"),
     ("try-skip", "fail", ["attempt 1 is missing"],
      "NODE b | STATUS: verified | DEPS: - | ARTIFACT: out/b.md | GATE: AUTO | TRY: 2 | JUDGE: self\n"),
     ("malformed", "fail", ["--final", "doesn't parse", "no run to close"],
@@ -967,6 +1488,9 @@ def selftest():
     for name, expect, needles, text in SELFTEST:
         flags = [x for x in needles if x.startswith("--")]
         want = [x for x in needles if not x.startswith("--")]
+        if "{SNAP}" in text:
+            ln = next(i for i, l in enumerate(text.splitlines(), 1) if "{SNAP}" in l)
+            text = text.replace("{SNAP}", state_hash(snapshot_state(text, ln)))
         _, errs, _ = lint(text, flow="--flow" in flags, final="--final" in flags)
         joined = "\n".join(errs)
         ok = (not errs) if expect == "pass" else bool(errs) and all(w in joined for w in want)

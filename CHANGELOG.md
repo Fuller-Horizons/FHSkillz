@@ -2,6 +2,23 @@
 
 All notable changes to the FHSkillz repo and its skills. Format follows [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/). Per-skill versions live in each `SKILL.md`; the plugin version lives in `marketplace.json`.
 
+## [plugin 0.32.0] — 2026-11-28
+
+**Wave 2: durable resume and planned orchestration, still code-free.**
+- **Resume** (jail-orchestrate 1.6.0, jail-flow 1.2.0):
+  - A `RESTART` record and fixed restart steps.
+  - `RUNNING` claims with leases.
+  - A `KEY` on every side effect, plus `SENT: yes|no|unknown` before any retry, so nothing is sent twice.
+  - `SNAP` state hashes at stage boundaries (new `ledger-snapshot.py`).
+  - `FORK` reruns from a verified point.
+- **Planned orchestration:**
+  - The graph is written up front as PLAN-NODE lines and checked before dispatch.
+  - Conditional nodes (`WHEN`, `skipped`), bounded loops (`LOOP`, `ITER`), and plan changes only by a named person.
+  - Incremental merges, and a table mapping fan-out to each surface's own parallel workers.
+- **ledger-lint v4** (jail-py-toolkit 1.11.0, 48 selftests) checks all of it.
+- **New opt-in SessionStart hook** `resume_nudge.py`: offers to resume when it finds an unfinished `ledger.md`. Never blocks.
+- **New worked ledgers:** a planned run with a conditional fix, a crash mid-publish and a KEY lookup; a planned fan-out with snapshots and a restart.
+
 ## [plugin 0.31.0] — 2026-11-28
 
 **Wave 1: ideas from LangGraph and LangSmith, rebuilt code-free.**
