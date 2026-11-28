@@ -21,6 +21,27 @@ looks like a record and doesn't parse is an error.
        approver=<> | ts=<ISO8601 or -> | result=<approved|denied|pending>
        [| node=<id>] [| performed=no]
 
+  PAUSE <id> | ASK: <question> | FOR: node=<id>|stage=<name>|gate=<action>
+       [| OPTIONS: <a / b>] [| DECIDER: user|contract]
+  RESUME <id> | ANSWER: <decision> | BY: <person> | TS: <ISO 8601>
+  TRACE <node> | TRY: <n> | MODEL: <> | EFFORT: <> | TOKENS: <n> | MS: <n> | CALLS: <n>
+  CAPS | total=<n> | concurrent=<n> | depth=<n> | approver=<contract or person>
+  NODE fields also: FANOUT: <prefix>=<count> (on the merge node; items are
+  <prefix>.1..N, DEPS may say <prefix>.*), SUBFLOW: <child ledger path> (depth 1).
+
+Pause rules: RESUME follows its PAUSE, once, BY a named person (never the
+agent), with a clock TS; a paused node is not dispatched until resumed; at
+--final an unanswered PAUSE needs its node/stage closed blocked. Also: CAPS
+above 5 needs an approver; one brief rewrite per node and a second brief
+defect keeps it blocked; a node built on a reworked dependency is re-run
+after it; FANOUT counts and merge coverage; SUBFLOW ledgers pass the exit
+test under --root; GATE-RECORD ts ISO, in time order, never in the future;
+a partial is approved by a named person at PER-ACTION after a block; in
+flow ledgers work starts only after STAGE prompt is verified/skipped with an
+approval pass after the contract, deliveries are approved only after verify
+passes, PASS-WITH-FLAGS on a criterion is a failed verify, and verify closes
+blocked only with a failure or REASON: awaiting/input/stop/partial.
+
 Node rules (always): enums; GATE on the node's first record; `verified`
 needs a real ARTIFACT and a JUDGE, and TRY >= 1 when TRY is used; `failed |
 REASON: check` and `blocked | REASON: brief` need a real ARTIFACT (check
@@ -74,15 +95,16 @@ ATTEMPT_REASONS = {"check", "judge", "crash", "no-artifact"}
 STAGES = ["contract", "prompt", "orchestrate", "verify"]
 TIERS = {"frontier", "fast"}
 EFF = {"low": 0, "med": 1, "high": 2}
-JUDGES = {"independent", "self"}
+JUDGES = {"independent", "self", "user"}
 GATE_NORM = {"auto": "AUTO", "batch": "BATCHABLE", "batchable": "BATCHABLE",
              "per-action": "PER-ACTION", "never": "NEVER"}
 GATE_TIERS = {"NEVER", "PER-ACTION", "BATCHABLE", "AUTO"}
+GATE_RANK = {"AUTO": 0, "BATCHABLE": 1, "PER-ACTION": 2, "NEVER": 3}
 GATE_RESULTS = {"approved", "denied", "pending"}
 WEAK = re.compile(r"^\s*(-+|—|\.+|\?+|<.*>)\s*$|placeholder|\btbd\b|\btodo\b|\bpending\b|"
                   r"\bunknown\b|agent says|says done|said done|^\s*n/a\s*$", re.I)
-SIDEFX_TOOLS = re.compile(r"send|email|mail|publish|post|deploy|transfer|payment|\bpay\b|"
-                          r"delete|push|purchase|charge|sms|tweet", re.I)
+SIDEFX_TOOLS = re.compile(r"send|email|mail|publish|post|deploy|transfer|payment|\bpay\b|stripe|"
+                          r"delete|\brm\b|push|commit|purchase|charge|sms|tweet|slack|webhook|upload|s3", re.I)
 RECORD = re.compile(r"(?:^|[\s`>*-])(NODE|STAGE)\s+([A-Za-z0-9_.-]+)\s*\|(.*)$")
 GATE_RE = re.compile(r"(?:^|[\s`>*-])GATE-RECORD\s*\|(.*)$")
 LOOKS_LIKE = re.compile(r"(?i)\b(node|stage)\b[^|\n]*\|\s*status\s*:")
@@ -90,8 +112,19 @@ PATHLIKE = re.compile(r"^[\w.\-/]+\.[A-Za-z0-9]{1,8}$|^[\w.\-]+/[\w.\-/]+$")
 STOP = re.compile(r"^\s*stop\b", re.I)
 
 
+HEARSAY = re.compile(r"\b(agent|worker|subagent|model)\b.*\b(says|said|reported|reports|claims?)\b|"
+                     r"\breported\b.*\b(pass(ed)?|done|green|success|ok)\b", re.I)
+SIDEFX_TEXT = re.compile(r"\b(sent|emailed|posted|published|deployed|pushed|paid|charged|transferred|deleted|uploaded)\b", re.I)
+
+
+def first_token(art):
+    return art.strip().strip("`").split(" ")[0].split("(")[0].strip("`,;\"'")
+
+
 def weak(art):
-    return not art or WEAK.search(art) is not None or not re.search(r"[A-Za-z0-9]", art)
+    if not art or WEAK.search(art) is not None or not re.search(r"[A-Za-z0-9]", art):
+        return True
+    return bool(HEARSAY.search(art)) and not PATHLIKE.match(first_token(art))
 
 
 def status_of(f):
@@ -133,6 +166,19 @@ def parse(text):
             k, v = part.split(":", 1)
             fields[k.strip().upper()] = v.strip()
         records.append((kind, rid, fields, n))
+    ids = {rid for k, rid, _, _ in records if k == "NODE"}
+    for k, rid, fields, n in records:
+        if "DEPS" in fields and ".*" in fields["DEPS"]:
+            out = []
+            for d in [x.strip() for x in fields["DEPS"].split(",") if x.strip()]:
+                if d.endswith(".*"):
+                    pre = d[:-1]
+                    kids = sorted((i for i in ids if i.startswith(pre) and i[len(pre):].isdigit()),
+                                  key=lambda i: int(i[len(pre):]))
+                    out.extend(kids or [d])
+                else:
+                    out.append(d)
+            fields["DEPS"] = ",".join(out)
     return records, gates, errors
 
 
@@ -285,7 +331,11 @@ def lint(text, flow=False, final=False, root=None):
         for i, (status, f, n) in enumerate(hist):
             where = f"line {n} (NODE {rid})"
             if f.get("GATE"):
-                gate = GATE_NORM.get(f["GATE"].lower(), f["GATE"].upper())
+                g_new = GATE_NORM.get(f["GATE"].lower(), f["GATE"].upper())
+                if gate and GATE_RANK.get(g_new, 0) < GATE_RANK.get(gate, 0):
+                    errors.append(f"{where}: GATE lowered {gate} -> {g_new} — a gate only goes up")
+                    g_new = gate
+                gate = g_new
             if f.get("WHY"):
                 why = f["WHY"]
             if f.get("TOOLS"):
@@ -297,6 +347,9 @@ def lint(text, flow=False, final=False, root=None):
                 deps0 = deps
             elif deps != deps0:
                 errors.append(f"{where}: DEPS changed from {deps0!r} to {deps!r} — scope can't change mid-run")
+            if status == "verified" and gate == "AUTO" and SIDEFX_TEXT.search(f.get("ARTIFACT", "")) \
+                    and not re.search(r"\b(draft|not sent|unsent|dry.?run)\b", f.get("ARTIFACT", ""), re.I):
+                errors.append(f"{where}: ARTIFACT reports a side effect ({SIDEFX_TEXT.search(f['ARTIFACT']).group(0)}) but GATE is AUTO")
             if tools and gate == "AUTO" and SIDEFX_TOOLS.search(tools):
                 errors.append(f"{where}: TOOLS {tools!r} look side-effecting but GATE is AUTO")
             rt = route_of(f)
@@ -326,7 +379,7 @@ def lint(text, flow=False, final=False, root=None):
             if r == "brief" and status == "blocked":
                 pre_block_route = rt or last_route
             is_attempt = status in ("failed", "verified") or (status == "blocked" and r in ATTEMPT_REASONS)
-            dispatched = is_attempt or (t is not None and t >= 1)
+            dispatched = is_attempt or (t is not None and t >= 1 and not (status == "blocked" and r == "gate"))
             if is_attempt:
                 series_attempts += 1
                 if series_attempts > 2:
@@ -361,14 +414,43 @@ def lint(text, flow=False, final=False, root=None):
             if dispatched and gate in ("PER-ACTION", "BATCHABLE") and not approved_for(rid, last_fail_line, n):
                 errors.append(f"{where}: {gate} node dispatched without an approved GATE-RECORD (node={rid}) "
                               f"{'after its last failure' if last_fail_line else 'before it'}")
-            if status == "failed" or (status == "blocked" and r in ATTEMPT_REASONS):
-                last_failed = (rt or last_route, t, n)
+            if gate in ("PER-ACTION", "BATCHABLE") and i > 0:
+                ps, pf, pn = hist[i - 1]
+                pr = pf.get("REASON", "").lower()
+                if (ps == "failed" or (ps == "blocked" and pr in ATTEMPT_REASONS)) and not (
+                        status == "blocked" and r == "gate"):
+                    errors.append(f"{where}: gated node after a failed/crashed attempt must go `blocked | REASON: gate` "
+                                  f"until a human confirms whether the action ran")
+            if status == "failed" or (status == "blocked" and r in ATTEMPT_REASONS) or \
+                    (status == "blocked" and r == "gate" and gate in ("PER-ACTION", "BATCHABLE")):
+                if not (status == "blocked" and r == "gate"):
+                    last_failed = (rt or last_route, t, n)
                 last_fail_line = n
             if rt:
                 last_route = rt
             if t is not None:
                 prev_t = t
             prev_reason = r
+
+    # ---- caps: CAPS | total=<n> | concurrent=<n> | depth=<n> (defaults 5/3/1) ----
+    caps_total = 5
+    for line in text.splitlines():
+        m = re.search(r"(?:^|[\s`>*-])CAPS\s*\|.*\btotal\s*=\s*(\d+)", line.strip())
+        if m:
+            caps_total = int(m.group(1))
+    dispatches = 0
+    for rid, hist in nodes_hist.items():
+        for status, f, n in hist:
+            r_ = f.get("REASON", "").lower()
+            if status in ("failed", "verified") or (status == "blocked" and r_ in ATTEMPT_REASONS):
+                if status == "verified" and "TRY" not in f and len(hist) > 1 and hist[-2][0] == "verified":
+                    continue
+                dispatches += 1
+    if dispatches > caps_total:
+        errors.append(f"{dispatches} worker dispatches exceed the cap of {caps_total} — raise it only with a "
+                      f"`CAPS | total=<n> | approver=<contract or user>` line")
+    gated_nodes = {rid for rid, hist in nodes_hist.items()
+                   if any(GATE_NORM.get(f.get("GATE", "").lower()) in ("PER-ACTION", "BATCHABLE") for _, f, _ in hist)}
 
     # ---- latest state, deps graph ----
     latest = {}
@@ -381,6 +463,8 @@ def lint(text, flow=False, final=False, root=None):
         ids = [] if raw in ("-", "", "none") else [d.strip() for d in raw.split(",") if d.strip()]
         deps[rid] = ids
         for d in ids:
+            if d in gated_nodes:
+                errors.append(f"line {n} (NODE {rid}): depends on gated node {d!r} — side effects run last; nothing builds on them")
             if d not in nodes:
                 errors.append(f"line {n} (NODE {rid}): DEPS names unknown node {d!r}")
     state = {}
@@ -475,6 +559,8 @@ def lint(text, flow=False, final=False, root=None):
                 if not (node_work and orch_ok):
                     errors.append(f"line {m} (STAGE verify): passed after a failure with no rework (NODE records and a verified orchestrate) in between")
 
+    extra_checks(text, records, gates, nodes_hist, latest, deps, flow, final, root, errors, info)
+
     # ---- exit test ----
     if final:
         if not nodes and not stages:
@@ -504,6 +590,206 @@ def lint(text, flow=False, final=False, root=None):
                 errors.append(f"--final --flow: {len(before)} GATE-RECORD(s) before the work — record each approval pass "
                               f"({'after the contract and again before stage 3' if need == 2 else 'after the contract'}), `action=none` if empty")
     return latest, errors, info
+
+PAUSE_RE = re.compile(r"(?:^|[\s`>*-])(PAUSE|RESUME|TRACE)\s+([A-Za-z0-9_.-]+)\s*\|(.*)$")
+CAPS_RE = re.compile(r"(?:^|[\s`>*-])CAPS\s*\|(.*)$")
+ISO = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$")
+NOBODY = {"", "-", "none", "agent", "self", "orchestrator", "claude", "model", "assistant", "ai"}
+
+
+def kv_fields(rest, sep):
+    out = {}
+    for part in rest.split("|"):
+        part = part.strip()
+        if sep in part:
+            k, v = part.split(sep, 1)
+            out[k.strip().upper() if sep == ":" else k.strip().lower()] = v.strip()
+    return out
+
+
+def extra_checks(text, records, gates, nodes_hist, latest, deps, flow, final, root, errors, info):
+    lines = text.splitlines()
+    pauses, resumes, traces = {}, {}, []
+    for n, raw in enumerate(lines, 1):
+        line = raw.strip().rstrip("`").strip()
+        m = PAUSE_RE.search(line)
+        if not m:
+            continue
+        kind, rid, f = m.group(1), m.group(2), kv_fields(m.group(3), ":")
+        where = f"line {n} ({kind} {rid})"
+        if kind == "PAUSE":
+            if rid in pauses:
+                errors.append(f"{where}: PAUSE id reused — one id per question")
+            if not f.get("ASK"):
+                errors.append(f"{where}: PAUSE needs ASK: <the question>")
+            tgt = f.get("FOR", "")
+            if not re.match(r"^(node|stage|gate)=\S+", tgt):
+                errors.append(f"{where}: PAUSE needs FOR: node=<id> | stage=<name> | gate=<action>")
+            pauses[rid] = (f, n)
+        elif kind == "RESUME":
+            if rid not in pauses or pauses[rid][1] > n:
+                errors.append(f"{where}: RESUME without an earlier PAUSE {rid}")
+            if rid in resumes:
+                errors.append(f"{where}: PAUSE {rid} already resumed at line {resumes[rid][1]}")
+            if not f.get("ANSWER"):
+                errors.append(f"{where}: RESUME needs ANSWER: <what the person decided>")
+            if f.get("BY", "").strip().lower() in NOBODY:
+                errors.append(f"{where}: RESUME needs BY: <the person who answered> — the agent can't answer its own pause")
+            if not ISO.match(f.get("TS", "")):
+                errors.append(f"{where}: RESUME needs TS: <ISO 8601 clock time>")
+            resumes.setdefault(rid, (f, n))
+        else:
+            traces.append((rid, f, n))
+            if rid not in nodes_hist:
+                errors.append(f"{where}: TRACE for unknown node {rid!r}")
+            for key in ("TOKENS", "MS", "CALLS", "TRY"):
+                if key in f and f[key].strip() != "?" and not f[key].replace(",", "").isdigit():
+                    errors.append(f"{where}: TRACE {key} {f[key]!r} is not a whole number or '?'")
+    # a paused node is not dispatched until resumed
+    for pid, (f, pn) in pauses.items():
+        tgt = f.get("FOR", "")
+        rn = resumes.get(pid, (None, 10 ** 9))[1]
+        if tgt.startswith("node="):
+            nid = tgt[5:].strip()
+            for st, g, ln in nodes_hist.get(nid, []):
+                t = g.get("TRY", "")
+                if pn < ln < rn and (st in ("verified", "failed") or (t.isdigit() and int(t) >= 1 and st != "blocked")):
+                    errors.append(f"line {ln} (NODE {nid}): dispatched while PAUSE {pid} (line {pn}) is unanswered")
+                    break
+        if final and pid not in resumes:
+            kind, _, name = tgt.partition("=")
+            key = ("NODE" if kind == "node" else "STAGE", name.strip())
+            st = latest.get(key, ("",))[0]
+            if kind == "gate":
+                held = any(status_of(f) == "blocked" and f.get("REASON", "").lower() == "gate"
+                           for (k, _), (_, f, _) in latest.items() if k == "NODE") or \
+                    any(kv.get("result", "").lower() == "denied" and kv.get("performed", "").lower() == "no"
+                        for kv, _ in gates)
+                if not held:
+                    errors.append(f"--final: PAUSE {pid} (line {pn}) never resumed — answer it, or close the gated node "
+                                  f"`blocked | REASON: gate` (GATE-RECORD denied, performed=no)")
+            elif st != "blocked":
+                errors.append(f"--final: PAUSE {pid} (line {pn}) never resumed — answer it, or close its {kind} blocked")
+    # caps record
+    for n, raw in enumerate(lines, 1):
+        m = CAPS_RE.search(raw.strip())
+        if m:
+            c = kv_fields(m.group(1), "=")
+            tot = c.get("total", "5")
+            if tot.isdigit() and int(tot) > 5 and c.get("approver", "-").strip().lower() in NOBODY:
+                errors.append(f"line {n} (CAPS): raising the cap above 5 needs approver=<contract or person>")
+    # side effects are judged by someone other than the agent that did them
+    for rid, hist in nodes_hist.items():
+        g = next((GATE_NORM.get(f.get("GATE", "").lower()) for _, f, _ in hist if f.get("GATE")), None)
+        if g in ("PER-ACTION", "BATCHABLE"):
+            for s_, f, n in hist:
+                if s_ == "verified" and f.get("JUDGE", "").lower() == "self":
+                    errors.append(f"line {n} (NODE {rid}): a {g} side effect needs JUDGE: independent or user — "
+                                  f"the agent that acted can't confirm its own send")
+    # a second brief defect keeps the node blocked
+    for rid, hist in nodes_hist.items():
+        bb = [n for s_, f, n in hist if s_ == "blocked" and f.get("REASON", "").lower() == "brief"]
+        if len(bb) > 1 and any(s_ == "verified" and n > bb[1] for s_, f, n in hist):
+            errors.append(f"line {bb[1]} (NODE {rid}): second brief defect — the node stays blocked until the user rewrites the brief")
+    # REWRITE at most once per node; stale merges after rework
+    for rid, hist in nodes_hist.items():
+        rw = [n for s_, f, n in hist if f.get("REWRITE") == "1"]
+        if len(rw) > 1:
+            errors.append(f"line {rw[1]} (NODE {rid}): second brief rewrite — one per node, then block and ask the user")
+    last_ver = {rid: max((n for s_, f, n in h if s_ == "verified"), default=0) for rid, h in nodes_hist.items()}
+    reworked = {rid for rid, h in nodes_hist.items() if any(f.get("REWORK") == "1" for _, f, _ in h)}
+    for rid, ds in deps.items():
+        for d in ds:
+            if d in reworked and last_ver.get(rid) and last_ver.get(d, 0) > last_ver[rid]:
+                errors.append(f"NODE {rid}: verified on the pre-rework {d} (line {last_ver[rid]} < {last_ver[d]}) — re-run it after {d}")
+    # fan-out declarations
+    for rid, hist in nodes_hist.items():
+        decl = next((f["FANOUT"] for _, f, _ in hist if f.get("FANOUT")), None)
+        if not decl:
+            continue
+        pre, _, cnt = decl.partition("=")
+        pre = pre.strip()
+        if not cnt.strip().isdigit():
+            errors.append(f"NODE {rid}: FANOUT {decl!r} must be <prefix>=<count>")
+            continue
+        want = {f"{pre}.{k}" for k in range(1, int(cnt) + 1)}
+        have = {i for i in nodes_hist if i.startswith(pre + ".") and i[len(pre) + 1:].isdigit()}
+        if have != want:
+            errors.append(f"NODE {rid}: FANOUT {pre}={cnt} but found {len(have)} item node(s) "
+                          f"({', '.join(sorted(want - have)) or 'extra: ' + ', '.join(sorted(have - want))} missing/extra)")
+        if not want <= set(deps.get(rid, [])):
+            errors.append(f"NODE {rid}: a fan-out merge must depend on every item node ({pre}.*)")
+    # subflows (depth 1)
+    for rid, hist in nodes_hist.items():
+        ref = next((f["SUBFLOW"] for _, f, _ in hist if f.get("SUBFLOW")), None)
+        if not ref:
+            continue
+        if not root:
+            info["unchecked"] = info.get("unchecked", 0) + 1
+            continue
+        base = os.path.realpath(root)
+        p = os.path.realpath(os.path.join(base, ref))
+        if os.path.commonpath([base, p]) != base or not os.path.isfile(p):
+            errors.append(f"NODE {rid}: SUBFLOW {ref!r} not found under --root")
+            continue
+        child = open(p, encoding="utf-8").read()
+        if re.search(r"\|\s*SUBFLOW\s*:", child):
+            errors.append(f"NODE {rid}: SUBFLOW {ref!r} has its own SUBFLOW — depth is 1")
+        _, cerr, _ = lint(child, final=last_ver.get(rid, 0) > 0, root=os.path.dirname(p))
+        for e in cerr[:5]:
+            errors.append(f"NODE {rid}: SUBFLOW {ref}: {e}")
+    # gate-record timing and identity
+    stamps = [(kv.get("ts", "-"), n) for kv, n in gates]
+    import datetime as _dt
+    tomorrow = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+    prev = None
+    for ts, n in stamps:
+        if ISO.match(ts or "") and ts[:16] > tomorrow:
+            errors.append(f"line {n} (GATE-RECORD): ts {ts} is in the future — read the clock")
+        if ts not in ("-", "") and not ISO.match(ts):
+            errors.append(f"line {n} (GATE-RECORD): ts {ts!r} is not ISO 8601 (or '-')")
+        elif ISO.match(ts or ""):
+            if prev and ts < prev[0]:
+                errors.append(f"line {n} (GATE-RECORD): ts {ts} is earlier than line {prev[1]} ({prev[0]}) — records are written in time order")
+            prev = (ts, n)
+    blocked_nodes = [n for k, rid, f, n in records if k == "NODE" and status_of(f) == "blocked"]
+    for kv, n in gates:
+        if "partial" in kv.get("action", "").lower() and kv.get("result", "").lower() == "approved":
+            if kv.get("tier", "").upper() not in ("PER-ACTION", "BATCHABLE") or \
+                    kv.get("approver", "-").strip().lower() in NOBODY:
+                errors.append(f"line {n} (GATE-RECORD): a partial is approved by a named person at PER-ACTION")
+            if not blocked_nodes or n < min(blocked_nodes):
+                errors.append(f"line {n} (GATE-RECORD): partial approved before anything was blocked — approve it after seeing the gap")
+    if not flow:
+        return
+    # flow: order of work and approvals
+    first = {}
+    for k, rid, f, n in records:
+        first.setdefault((k, rid), n)
+    first_node = min((n for k, _, _, n in records if k == "NODE"), default=None)
+    vpass = next((n for k, r, g, n in records if k == "STAGE" and r == "verify" and status_of(g) == "verified"), None)
+    if first_node:
+        ready = [n for k, r, g, n in records if k == "STAGE" and r == "prompt" and status_of(g) in ("verified", "skipped")]
+        if not ready or min(ready) > first_node:
+            errors.append(f"line {first_node}: work dispatched before STAGE prompt is verified or skipped")
+        c0 = first.get(("STAGE", "contract"))
+        if c0 and not any(c0 < gn < first_node for _, gn in gates):
+            errors.append(f"line {first_node}: no approval pass between the contract (line {c0}) and the first NODE — "
+                          f"record pass 2 over the briefs' side effects")
+    for kv, n in gates:
+        nid = kv.get("node")
+        if nid and nid in nodes_hist and vpass and nodes_hist[nid][0][2] > vpass \
+                and kv.get("result", "").lower() == "approved" and n < vpass:
+            errors.append(f"line {n} (GATE-RECORD): delivery {nid} approved before the result was verified (line {vpass})")
+    vh = [(status_of(g), g, n) for k, r, g, n in records if k == "STAGE" and r == "verify"]
+    for s_, g, n in vh:
+        a = g.get("ARTIFACT", "")
+        if s_ == "verified" and re.search(r"pass.with.flags", a, re.I) and re.search(r"criteri|done.check", a, re.I):
+            errors.append(f"line {n} (STAGE verify): PASS-WITH-FLAGS on a done-check criterion is a failed verify")
+    if vh and vh[-1][0] == "blocked" and not any(s_ == "failed" for s_, _, _ in vh):
+        why = vh[-1][1].get("REASON", "").lower()
+        if not re.search(r"awaiting|input|stop|partial", why):
+            errors.append(f"line {vh[-1][2]} (STAGE verify): closed blocked without a verdict — run verify, or give REASON: awaiting <stage> / input")
 
 
 SELFTEST = [
@@ -598,6 +884,76 @@ SELFTEST = [
      "NODE d1 | STATUS: verified | DEPS: n1 | ARTIFACT: logs/sent.log | GATE: PER-ACTION | TRY: 1 | JUDGE: self\n"
      "STAGE orchestrate | STATUS: verified | ARTIFACT: ledger.md\n"
      "STAGE verify | STATUS: verified | ARTIFACT: verdict.md\n"),
+    ("gate-lowered", "fail", ["GATE lowered"],
+     "NODE s | STATUS: pending | DEPS: - | ARTIFACT: - | GATE: PER-ACTION | TRY: 0\n"
+     "NODE s | STATUS: verified | DEPS: - | ARTIFACT: logs/s.log | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("gated-crash-retry", "fail", ["must go `blocked | REASON: gate`"],
+     "GATE-RECORD | action=pay | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=p\n"
+     "NODE p | STATUS: failed | DEPS: - | ARTIFACT: logs/p1.log | GATE: PER-ACTION | TRY: 1 | REASON: crash\n"
+     "GATE-RECORD | action=pay | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=p\n"
+     "NODE p | STATUS: verified | DEPS: - | ARTIFACT: logs/p2.log | TRY: 2 | JUDGE: self\n"),
+    ("gated-crash-ok", "pass", ["--final"],
+     "GATE-RECORD | action=pay | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=p\n"
+     "NODE p | STATUS: failed | DEPS: - | ARTIFACT: logs/p1.log | GATE: PER-ACTION | TRY: 1 | REASON: crash\n"
+     "NODE p | STATUS: blocked | DEPS: - | ARTIFACT: logs/p1.log | TRY: 1 | REASON: gate\n"
+     "GATE-RECORD | action=pay (not sent per bank log) | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=p\n"
+     "NODE p | STATUS: verified | DEPS: - | ARTIFACT: logs/p2.log | TRY: 2 | JUDGE: user\n"),
+    ("caps-and-sidefx-order", "fail", ["exceed the cap of 5", "depends on gated node", "no real ARTIFACT"],
+     "GATE-RECORD | action=send | tier=PER-ACTION | approver=jo | ts=- | result=approved | node=s\n"
+     "NODE s | STATUS: verified | DEPS: - | ARTIFACT: logs/s.log | GATE: PER-ACTION | TRY: 1 | JUDGE: self\n"
+     + "".join(f"NODE w{i} | STATUS: verified | DEPS: s | ARTIFACT: out/w{i}.md | GATE: AUTO | TRY: 1 | JUDGE: self\n" for i in range(5))
+     + "NODE c | STATUS: verified | DEPS: - | ARTIFACT: agent reported all tests passed | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("pause-resume", "fail", ["--final", "dispatched while PAUSE p1", "agent can't answer", "never resumed", "RESUME without"],
+     "NODE a | STATUS: pending | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0\n"
+     "PAUSE p1 | ASK: which region? | FOR: node=a | DECIDER: user\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: out/a.md | TRY: 1 | JUDGE: self\n"
+     "RESUME p1 | ANSWER: EU | BY: agent | TS: 2026-11-28T10:00Z\n"
+     "PAUSE p2 | ASK: send it? | FOR: gate=email\n"
+     "RESUME p9 | ANSWER: yes | BY: jo | TS: 2026-11-28T10:01Z\n"),
+    ("pause-gate-unanswered-ok", "pass", ["--final"],
+     "NODE m | STATUS: verified | DEPS: - | ARTIFACT: out/t.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE d1 | STATUS: pending | DEPS: m | ARTIFACT: - | GATE: PER-ACTION | TRY: 0\n"
+     "PAUSE q1 | ASK: send it? | FOR: gate=email table\n"
+     "NODE d1 | STATUS: blocked | DEPS: m | ARTIFACT: out/draft.md | TRY: 0 | REASON: gate\n"
+     "GATE-RECORD | action=email table (no response) | tier=PER-ACTION | approver=none | ts=- | result=denied | node=d1 | performed=no\n"),
+    ("pause-resume-ok", "pass", ["--final"],
+     "NODE a | STATUS: pending | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0\n"
+     "PAUSE p1 | ASK: which region? | FOR: node=a | DECIDER: user\n"
+     "RESUME p1 | ANSWER: EU | BY: jonathan | TS: 2026-11-28T10:00Z\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: out/a.md | TRY: 1 | JUDGE: self\n"
+     "TRACE a | TRY: 1 | MODEL: fast | EFFORT: med | TOKENS: 1200 | MS: 8000 | CALLS: 3\n"),
+    ("fanout", "fail", ["found 2 item node(s)", "must depend on every item"],
+     "CAPS | total=8 | approver=contract\n"
+     "NODE r.1 | STATUS: verified | DEPS: - | ARTIFACT: out/r1.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE r.2 | STATUS: verified | DEPS: - | ARTIFACT: out/r2.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE m | STATUS: verified | DEPS: r.1 | ARTIFACT: out/m.md | GATE: AUTO | TRY: 1 | JUDGE: self | FANOUT: r=3\n"),
+    ("fanout-ok", "pass", ["--final"],
+     "CAPS | total=8 | approver=contract\n"
+     + "".join(f"NODE r.{k} | STATUS: verified | DEPS: - | ARTIFACT: out/r{k}.md | GATE: AUTO | TRY: 1 | JUDGE: self\n" for k in range(1, 7))
+     + "NODE m | STATUS: verified | DEPS: r.* | ARTIFACT: out/m.md | GATE: AUTO | TRY: 1 | JUDGE: self | FANOUT: r=6\n"),
+    ("caps-approver", "fail", ["needs approver"],
+     "CAPS | total=9 | approver=-\nNODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"),
+    ("flow-order-and-approvals", "fail", ["before STAGE prompt is verified", "partial approved before anything was blocked",
+                                          "named person", "earlier than line", "approved before the result was verified",
+                                          "closed blocked without a verdict"],
+     "GATE-RECORD | action=ship partial | tier=AUTO | approver=- | ts=2026-11-28T10:05Z | result=approved\n"
+     "GATE-RECORD | action=email | tier=PER-ACTION | approver=jo | ts=2026-11-28T10:00Z | result=approved | node=d1\n"
+     "STAGE contract | STATUS: verified | ARTIFACT: contract.md\n"
+     "NODE n1 | STATUS: verified | DEPS: - | ARTIFACT: out/n1.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "STAGE prompt | STATUS: verified | ARTIFACT: briefs.md\n"
+     "NODE n2 | STATUS: blocked | DEPS: - | ARTIFACT: - | GATE: AUTO | TRY: 0 | REASON: input\n"
+     "STAGE orchestrate | STATUS: verified | ARTIFACT: l.md\n"
+     "STAGE verify | STATUS: verified | ARTIFACT: v.md\n"
+     "NODE d1 | STATUS: verified | DEPS: n1 | ARTIFACT: logs/sent.log | GATE: PER-ACTION | TRY: 1 | JUDGE: self\n"
+     "STAGE verify | STATUS: blocked | ARTIFACT: v.md | REASON: gave up\n"),
+    ("rework-stale-merge", "fail", ["verified on the pre-rework"],
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE m | STATUS: verified | DEPS: a | ARTIFACT: m.md | GATE: AUTO | TRY: 1 | JUDGE: self\n"
+     "NODE a | STATUS: pending | DEPS: - | ARTIFACT: - | TRY: 0 | REWORK: 1\n"
+     "NODE a | STATUS: verified | DEPS: - | ARTIFACT: a2.md | TRY: 1 | JUDGE: self\n"),
+    ("gated-self-judge", "fail", ["can't confirm its own send"],
+     "GATE-RECORD | action=deploy | tier=PER-ACTION | approver=jo | ts=2026-11-28T09:00Z | result=approved | node=d\n"
+     "NODE d | STATUS: verified | DEPS: - | ARTIFACT: logs/deploy.log | GATE: PER-ACTION | TRY: 1 | JUDGE: self\n"),
     ("try-skip", "fail", ["attempt 1 is missing"],
      "NODE b | STATUS: verified | DEPS: - | ARTIFACT: out/b.md | GATE: AUTO | TRY: 2 | JUDGE: self\n"),
     ("malformed", "fail", ["--final", "doesn't parse", "no run to close"],

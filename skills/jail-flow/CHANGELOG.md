@@ -1,5 +1,12 @@
 # Changelog — jail-flow
 
+## 1.1.0 — 2026-11-28 (plugin 0.31.0)
+- Questions are records: every question to a person (contract nod, missing input, second brief defect, partial, delivery) is a PAUSE answered by a RESUME from a named person; nothing it covers runs until then; an unanswered PAUSE closes its stage or node blocked.
+- Delivery approval comes after verify: PAUSE `FOR: gate=<send>`, RESUME, then the approving GATE-RECORD with `resume=<id>`.
+- A partial is offered only after a block and approved by a named person at PER-ACTION.
+- TRACE line per node attempt and a one-line status after every state change; `ledger-report.py` totals cost and time.
+- A node may be a whole jail-flow run (`SUBFLOW`, depth 1).
+- Three new worked ledgers: delivery after verify, approved partial, awaiting the user.
 ## 1.0.0 — 2026-11-26 (plugin 0.29.0)
 - Round 5: delivery runs after verify (stage 3 drafts only); approval pass 1 after the contract is drafted, pass 2 over every side effect in the briefs, a GATE-RECORD per pass; PASS-WITH-FLAGS mapping; second verify failure closes `blocked | REASON: second failure`; user-approved partial format; blocked/stop handoff stops the flow; user-reported state recorded pending.
 

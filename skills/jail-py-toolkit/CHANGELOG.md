@@ -1,5 +1,20 @@
 # Changelog — jail-py-toolkit
 
+## 1.10.0 — 2026-11-28 (plugin 0.31.0)
+- **ledger-lint.py** v3 (31 selftests):
+  - Adds PAUSE/RESUME, TRACE, CAPS, FANOUT and SUBFLOW checks.
+  - Closes the round-5 rater gaps:
+    - A GATE can't be lowered.
+    - A gated node that fails or crashes must go `blocked | REASON: gate`.
+    - The dispatch cap is enforced, and nothing may depend on a side-effect node.
+    - Hearsay artifacts are rejected, and so is a side effect named only in the artifact text.
+    - One brief rewrite per node; a second defect keeps the node blocked.
+    - A merge built on pre-rework input must be re-run.
+    - GATE-RECORD timestamps must be ISO, in time order, and never in the future.
+    - A partial needs a named PER-ACTION approver, given after a block.
+    - In flow ledgers, work starts only after the prompt stage, deliveries are approved only after verify, PASS-WITH-FLAGS on a criterion fails verify, and verify can't close blocked without a verdict.
+- **ledger-report.py** (new): per-node and total tokens, time and tool calls from TRACE lines, plus open PAUSEs and untraced attempts.
+- Test fixtures renamed `SKILL.md.fixture`, so the plugin no longer installs `good`, `long` and `short` as skills; tests materialize them in a temp dir. 139 tests.
 ## 1.9.0 — 2026-11-28 (plugin 0.30.0)
 - **ledger-lint.py** (new): checks jail-orchestrate / jail-flow resume ledgers — node history (DEPS fixed, dispatch after deps, TRY steps, attempt cap, one-step ladder, REWRITE/REWORK resets), gates (GATE on first record, NEVER never dispatched, gated dispatch needs an approved `node=` GATE-RECORD, gated failure → `blocked | REASON: gate`), flow stage order, verify rework cap, deliveries after verify, partial approval, malformed records; `--final`, `--root`, `--selftest` (18 fixtures). Validated against 40 adversarial probe ledgers (round 5). The repo validator runs its selftest and lints every marked example ledger.
 

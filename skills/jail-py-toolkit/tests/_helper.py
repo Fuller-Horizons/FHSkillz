@@ -28,3 +28,23 @@ def load(script):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def skill_tree(name):
+    """Copy fixtures/<name> to a temp dir, renaming SKILL.md.fixture -> SKILL.md.
+
+    Fixture skills are stored as SKILL.md.fixture so the plugin loader never
+    installs them as real skills. Returns the temp path (cleaned at exit)."""
+    import atexit
+    import shutil
+    import tempfile
+    dst = tempfile.mkdtemp(prefix="fhs-fixture-")
+    atexit.register(shutil.rmtree, dst, True)
+    src = fixture(name)
+    for root, _, files in os.walk(src):
+        rel = os.path.relpath(root, src)
+        os.makedirs(os.path.join(dst, rel), exist_ok=True)
+        for f in files:
+            out = "SKILL.md" if f == "SKILL.md.fixture" else f
+            shutil.copy(os.path.join(root, f), os.path.join(dst, rel, out))
+    return dst

@@ -2,7 +2,7 @@
   "skills": [
     {
       "name": "jail-approval-gate",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "files": [
         "SKILL.md"
       ]
@@ -54,7 +54,7 @@
     },
     {
       "name": "jail-flow",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "files": [
         "SKILL.md",
         "references/examples.md",
@@ -86,7 +86,7 @@
     },
     {
       "name": "jail-orchestrate",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "files": [
         "SKILL.md",
         "references/example-parallel.md",
@@ -150,7 +150,7 @@
     },
     {
       "name": "jail-py-toolkit",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "files": [
         "SKILL.md",
         "scripts/_ledger_io.py",
@@ -167,6 +167,7 @@
         "scripts/lab-run.py",
         "scripts/label-lint.py",
         "scripts/ledger-lint.py",
+        "scripts/ledger-report.py",
         "scripts/pii-scan.py",
         "scripts/prompt-lint.py",
         "scripts/quote-check.py",

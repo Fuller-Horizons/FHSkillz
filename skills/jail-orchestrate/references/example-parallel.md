@@ -18,6 +18,7 @@ NODE p1 | STATUS: pending | DEPS: - | ARTIFACT: - | ROUTE: fast/med | TRY: 0 | G
 NODE p2 | STATUS: pending | DEPS: - | ARTIFACT: - | ROUTE: fast/med | TRY: 0 | GATE: auto | TOOLS: web
 NODE p3 | STATUS: pending | DEPS: - | ARTIFACT: - | ROUTE: fast/med | TRY: 0 | GATE: auto | TOOLS: web
 NODE p1 | STATUS: verified | DEPS: - | ARTIFACT: packets/acme.json (citation check pass; judge pass) | ROUTE: fast/med | TRY: 1 | JUDGE: independent
+TRACE p1 | TRY: 1 | MODEL: fast | EFFORT: med | TOKENS: 18400 | MS: 41000 | CALLS: 6
 NODE p2 | STATUS: failed | DEPS: - | ARTIFACT: checks/p2-citations.log | ROUTE: fast/med | TRY: 1 | REASON: check
 NODE p3 | STATUS: verified | DEPS: - | ARTIFACT: packets/globex.json (citation check pass; judge pass) | ROUTE: fast/med | TRY: 1 | JUDGE: independent
 NODE p2 | STATUS: verified | DEPS: - | ARTIFACT: packets/initech.json (citation check pass; judge pass) | ROUTE: fast/high | TRY: 2 | JUDGE: independent
@@ -46,3 +47,34 @@ JAIL-HANDOFF:
   next: jail-verify
   approval_required: []
 ```
+
+## Example 2 — fan-out per item, a question, a raised cap
+
+**Ask:** "Pull the founding year and HQ city for these six suppliers, one
+table." Six item nodes plus a merge is 7 dispatches, over the default cap
+of 5, so the contract raises it. One supplier has two HQ addresses; the
+worker can't pick, so the run pauses that item and asks.
+
+<!-- ledger -->
+```
+CAPS | total=8 | concurrent=3 | depth=1 | approver=contract (field 9: up to 8 lookups)
+NODE s.1 | STATUS: verified | DEPS: - | ARTIFACT: packets/s1.json (check pass; judge pass) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent
+NODE s.2 | STATUS: verified | DEPS: - | ARTIFACT: packets/s2.json (check pass; judge pass) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent
+NODE s.3 | STATUS: blocked | DEPS: - | ARTIFACT: packets/s3-two-hq.json | GATE: AUTO | ROUTE: fast/low | TRY: 1 | REASON: input
+PAUSE q1 | ASK: Supplier 3 lists HQ as Austin (2024 filing) and Denver (2026 site) — which counts? | FOR: node=s.3 | OPTIONS: latest filing / company site | DECIDER: user
+NODE s.4 | STATUS: verified | DEPS: - | ARTIFACT: packets/s4.json (check pass; judge pass) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent
+NODE s.5 | STATUS: verified | DEPS: - | ARTIFACT: packets/s5.json (check pass; judge pass) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent
+NODE s.6 | STATUS: verified | DEPS: - | ARTIFACT: packets/s6.json (check pass; judge pass) | GATE: AUTO | ROUTE: fast/low | TRY: 1 | JUDGE: independent
+RESUME q1 | ANSWER: company site (current) | BY: jonathan | TS: 2026-11-28T14:05Z
+NODE s.3 | STATUS: verified | DEPS: - | ARTIFACT: packets/s3.json (Denver per site; check pass; judge pass) | ROUTE: fast/low | TRY: 1 | JUDGE: independent
+NODE m | STATUS: pending | DEPS: s.* | ARTIFACT: - | GATE: AUTO | ROUTE: fast/med | TRY: 0 | FANOUT: s=6
+NODE m | STATUS: verified | DEPS: s.* | ARTIFACT: out/suppliers.md (6 rows, all cited; judge pass) | ROUTE: fast/med | TRY: 1 | JUDGE: independent
+```
+<!-- ledger -->
+
+Why it reads this way: s.3 was blocked on input, not failed, so its retry
+stayed unspent; the PAUSE held it until a named person answered, and the
+re-run stayed at TRY 1. The merge declares `FANOUT: s=6`, so a missing or
+extra item is a lint error, and `DEPS: s.*` means it waits for all six.
+The merge is fast/med, not frontier: six rows with no conflicting sources
+left after the answer.

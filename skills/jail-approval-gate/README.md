@@ -2,7 +2,7 @@
 
 It sorts every action in a plan into a tier, so risky moves stop for a human before your agent acts.
 
-Part of the **[FHSkillz](../../README.md)** collection. Version 1.2.0.
+Part of the **[FHSkillz](../../README.md)** collection. Version 1.3.0.
 
 ## What it does
 

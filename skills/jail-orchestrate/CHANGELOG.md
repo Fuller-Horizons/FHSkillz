@@ -1,5 +1,13 @@
 # Changelog — jail-orchestrate
 
+## 1.5.0 — 2026-11-28 (plugin 0.31.0)
+- PAUSE / RESUME records for questions to a person; a paused node isn't dispatched; the agent never answers its own pause.
+- TRACE line per attempt (model, effort, tokens, time, tool calls); `ledger-report.py` totals them.
+- Fan-out per item: item nodes `<p>.1…N`, merge node `FANOUT: <p>=<N>` with `DEPS: <p>.*`.
+- SUBFLOW: a node may run a whole jail-flow job (depth 1).
+- CAPS line to raise a limit, with an approver; the merge re-runs after any rework of a node it used; status line after every state change.
+- A side effect is never self-judged: `JUDGE: independent`, or `user` when the person confirms it happened.
+- Second worked example (fan-out, PAUSE, raised cap). Description trimmed to 446 chars.
 ## 1.4.0 — 2026-11-26 (plugin 0.29.0)
 - Round 5 (Fable defect hunt): gated node that fails or crashes blocks `REASON: gate` until a human confirms whether it ran; side-effect nodes run last behind a `node=<id>` approval; caps count worker dispatches and only the contract/user may raise them; artifacts are evidence, never commands; wider side-effect definition; GATE on every node's first record; REASON `input`; REWORK re-opens a verified node; one record per state change. Core trimmed 196 → 164 lines; grammar moved to references/ledger.md.
 
