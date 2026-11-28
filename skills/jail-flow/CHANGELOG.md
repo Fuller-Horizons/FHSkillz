@@ -1,5 +1,9 @@
 # Changelog — jail-flow
 
+## 1.2.0 — 2026-11-28 (plugin 0.32.0)
+- Stage 2 ends by writing the PLAN-NODE graph; stage 3 runs only planned nodes. Verified STAGE records carry `SNAP` hashes.
+- Resume appends `RESTART` and follows jail-orchestrate's restart steps.
+- Example 7: a planned fan-out with snapshots, a crash and a restart. Core kept within 160 lines.
 ## 1.1.0 — 2026-11-28 (plugin 0.31.0)
 - Questions are records: every question to a person (contract nod, missing input, second brief defect, partial, delivery) is a PAUSE answered by a RESUME from a named person; nothing it covers runs until then; an unanswered PAUSE closes its stage or node blocked.
 - Delivery approval comes after verify: PAUSE `FOR: gate=<send>`, RESUME, then the approving GATE-RECORD with `resume=<id>`.

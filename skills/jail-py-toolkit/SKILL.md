@@ -1,7 +1,7 @@
 ---
 name: jail-py-toolkit
 metadata:
-  version: 1.10.0
+  version: 1.11.0
 description: >-
   Runnable machine checks for FHSkillz (Python 3.8+, stdlib). Use when a skill
   asks for a machine check: secret or PII scans; prompt, chain and handoff

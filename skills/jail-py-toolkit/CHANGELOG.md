@@ -1,5 +1,18 @@
 # Changelog — jail-py-toolkit
 
+## 1.11.0 — 2026-11-28 (plugin 0.32.0)
+- **ledger-lint.py** v4 (49 selftests) adds:
+  - RESTART rules: crash-close nodes that were running, never re-run verified work, and flag a lease still valid at the restart.
+  - RUNNING leases and the concurrency cap.
+  - KEY uniqueness, and SENT recorded before any re-send. A re-send after `yes` or `unknown` needs a person's RESUME.
+  - SNAP hashes checked against the ledger (and against the file with `--root`).
+  - FORK.
+  - PLAN rules: planned nodes, DEPS, GATE floor, WHEN/LOOP/FANOUT carried, acyclic, within CAPS. A PLAN-CHANGE needs a named approver; a ledger with only a plan is linted as a plan.
+  - WHEN and `skipped`, LOOP and ITER, incremental merges. WHEN reads findings (`RESULT: broken=1` → `WHEN: chk.broken>0`) as well as statuses, and a status term on a dependency (`a=blocked`) satisfies it.
+  - `CHECKPOINT | SNAP:` for runs without stages; `RESTART at=end` accepted.
+- Fix: no false positive on "PASS-WITH-FLAGS; no flag touches a criterion".
+- **ledger-snapshot.py** (new): writes the canonical run state as JSON and prints the `SNAP` hash.
+- 141 tests.
 ## 1.10.0 — 2026-11-28 (plugin 0.31.0)
 - **ledger-lint.py** v3 (31 selftests):
   - Adds PAUSE/RESUME, TRACE, CAPS, FANOUT and SUBFLOW checks.

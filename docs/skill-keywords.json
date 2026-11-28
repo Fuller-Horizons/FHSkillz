@@ -297,7 +297,10 @@
         "ledger lint",
         "fan-out per item",
         "pause and ask",
-        "cost report"
+        "cost report",
+        "resume after crash",
+        "plan the graph",
+        "conditional steps"
       ],
       "use_cases": [
         "Split a big job across AI helpers",

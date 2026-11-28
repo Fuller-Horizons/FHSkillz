@@ -54,7 +54,7 @@
     },
     {
       "name": "jail-flow",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "files": [
         "SKILL.md",
         "references/examples.md",
@@ -86,7 +86,7 @@
     },
     {
       "name": "jail-orchestrate",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "files": [
         "SKILL.md",
         "references/example-parallel.md",
@@ -150,7 +150,7 @@
     },
     {
       "name": "jail-py-toolkit",
-      "version": "1.10.0",
+      "version": "1.11.0",
       "files": [
         "SKILL.md",
         "scripts/_ledger_io.py",
@@ -168,6 +168,7 @@
         "scripts/label-lint.py",
         "scripts/ledger-lint.py",
         "scripts/ledger-report.py",
+        "scripts/ledger-snapshot.py",
         "scripts/pii-scan.py",
         "scripts/prompt-lint.py",
         "scripts/quote-check.py",
