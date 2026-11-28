@@ -85,6 +85,11 @@
       "id": "k17",
       "prompt": "Build the agenda for Monday's board reset meeting.",
       "expect": "jail-cpr"
+    },
+    {
+      "id": "k-route",
+      "prompt": "Split this build across subagents and send the easy parts to a cheaper model with low effort.",
+      "expect": "jail-orchestrate"
     }
   ],
   "near_misses": [
@@ -147,6 +152,11 @@
       "id": "n12",
       "prompt": "Draft a quick email to Sam about lunch.",
       "expect": "no kernel skill — trivial task, direct execution"
+    },
+    {
+      "id": "n-route",
+      "prompt": "Write me the orchestrator prompt and the subagent briefs for this job.",
+      "expect": "jail-prompt, NOT jail-orchestrate (authoring briefs, not running them)"
     }
   ]
 }

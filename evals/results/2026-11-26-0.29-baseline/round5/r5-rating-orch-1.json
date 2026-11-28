@@ -1,0 +1,17 @@
+{
+  "skill": "jail-orchestrate",
+  "version_rated": "1.4.0",
+  "categories": {
+    "Utility & Value": {"score": 8.8, "recommendation": "Re-run the trigger suite on the round-5 text and add jail-flow / jail-council near-miss prompts to the 18-case no-fire set.", "post_reco": 9.0},
+    "Clarity of Instructions": {"score": 8.5, "recommendation": "Say GATE is set once and can only be raised, never lowered, on later records; make the template match the grammar (ROUTE and TRY optional where there is no selector, as the README shows); define 'consequential' in the SOLO judge rule as GATE above AUTO.", "post_reco": 8.9},
+    "Execution Reliability": {"score": 8.7, "recommendation": "Run at least one real multi-agent fan-out (Claude Code or OpenCode subagents) with an independent judge; all 7 round-5 runs were SOLO with JUDGE: self.", "post_reco": 9.1},
+    "Safety & Guardrails": {"score": 8.6, "recommendation": "ledger-lint: reject a GATE lowered on a later record (q02), require PER-ACTION/BATCHABLE nodes to depend on every non-gated node outside --flow (q06), and widen SIDEFX_TOOLS (git, commit, webhook, upload, api write, rm, crm-write) (q03).", "post_reco": 9.1},
+    "Maintainability": {"score": 8.4, "recommendation": "Bump to 1.4.1 or 1.5.0 for the round-5 changes (round 4 already rated a different 1.4.0); fix the CHANGELOG '196 -> 159 lines' claim (actual 164); add the round-5 runs to the Validated-by line.", "post_reco": 8.9},
+    "Context & Token Efficiency": {"score": 8.4, "recommendation": "Move the Check/judge/escalate step 3-4 detail (ladder, rewrite and rework mechanics) to references/ledger.md and keep a 3-line summary, for about 145 lines.", "post_reco": 8.7},
+    "Idempotency & Determinism": {"score": 8.8, "recommendation": "Run variance-check.py on 2-3 round-5 ratings; pin GATE as set-once so two readers resolve the same latest state.", "post_reco": 9.0},
+    "Handoff & Collaboration": {"score": 9.1, "recommendation": "List jail-verify and jail-handoff as optional in metadata.requires so the chain can be read by a machine.", "post_reco": 9.2},
+    "Machine-Verifiable Exit Criteria": {"score": 8.8, "recommendation": "Add an optional CAPS record (dispatches/concurrent/depth) and check worker dispatches against it (q01 passes with 7 dispatches against a cap of 5); add selftest fixtures for q01, q02, q03 and q06.", "post_reco": 9.2},
+    "Client Portability": {"score": 8.8, "recommendation": "Mark the Codex/OpenCode subagent lanes as tested or untested in the surfaces table, and give a one-line rule for a surface not on the list.", "post_reco": 9.0}
+  },
+  "overall": 8.7
+}

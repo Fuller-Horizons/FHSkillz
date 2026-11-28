@@ -1,0 +1,162 @@
+{
+ "skills": [
+  {
+   "name": "jail-approval-gate",
+   "description": "Classify every intended action into approval tiers BEFORE acting \u2014 never / per-action approval / batchable approval / auto-allowed \u2014 and fail closed: irreversible, external, durable, spend, or sensitive-data actions pause for a human with a proper approval request (what, why, blast radius, reversibility, safer alternative). Use at the start of any agentic run that will act on the world (send, publish, deploy, delete, buy, write durable memory, contact someone), when the user asks \"what will you do without asking me\", or when another skill's plan contains approval_required items. Do NOT use for pure analysis/drafting tasks that touch nothing external."
+  },
+  {
+   "name": "jail-bmc",
+   "description": "Build or evaluate a nine-block Business Model Canvas (customer segments, value propositions, channels, customer relationships, revenue streams, key resources, key activities, key partnerships, cost structure) using evidence \u2014 every material element marked validated vs hypothesis, with the riskiest assumptions and the experiments to test them. Use when asked for a \"business model canvas\", \"BMC\", \"map the business model\", evaluating a venture/product idea's model, or pressure-testing how a business makes money. Do NOT use for macro scans or competitive self-assessment (jail-strategy), or entity/legal-structure questions."
+  },
+  {
+   "name": "jail-council",
+   "description": "Convene an LLM COUNCIL for maximum-accuracy answers to consequential or contested questions: 3\u20135 independent models answer blind, adversarially review each other's ANONYMIZED answers, disputed facts get a targeted verification round, and a chairman synthesizes by evidence \u2014 never by vote \u2014 preserving dissent. Two lanes: FULL protocol for maximum stakes, and a MINI-COUNCIL (3 blind answers + one anonymized review round) for everyday contested calls. Cost is disclosed, never a gate. Use when the user says \"convene the council\", \"ask multiple models\", \"get a second/third opinion\", \"maximum accuracy\", \"I need this answer to be right\", \"quick council\" / \"mini council\" / \"council-check this\", or when jail-verify / jail-decide / jail-rate / jail-prompt escalate a high-stakes contested call. Do NOT use for parallel division of labor across different subtasks (jail-orchestrate) or for questions with no knowable answer (STOP those)."
+  },
+  {
+   "name": "jail-cpr",
+   "description": "The CPR skill (Context \u00b7 Purpose \u00b7 Results), three lanes, delivered as a polished DOCX (preferred) or PDF document: DESIGN \u2014 build a meeting's CPR and an execution-oriented agenda where every item produces information, alignment, a decision, or an assigned action; COMMIT \u2014 build a personal or team commitment contract for a defined period (a quarter, a \"tour,\" a fixed number of weeks) with no meeting and no agenda \u2014 its own Purpose (an identity-level why, not one sentence) and Results that must be self-contained testable across whatever domains the person names (business, health, relationships, family, community); DEBRIEF \u2014 process a meeting, or score a COMMIT period, AFTER it happened: extract decisions, owned actions, and commitments from a transcript, notes, or a period check-in, score them against the planned Results, and route follow-through. Use when asked to \"build an agenda\", \"prep this meeting\", \"create a CPR\", \"structure this board/client/team session\", \"build a personal CPR\", \"write my quarterly goals contract\", \"set up my commitment contract for this tour/quarter\" \u2014 or \"what did we decide\", \"pull the action items from this transcript\", \"score my results for the quarter\", \"summarize the decisions from yesterday's meeting\". Do NOT use for generic non-CPR task scoping (jail-task-contract) or turning a decision into a runnable operating process (jail-plan)."
+  },
+  {
+   "name": "jail-decide",
+   "description": "Convert analysis into a defensible DECISION PACKAGE \u2014 options (always including do-nothing), explicit criteria, costs/risks/reversibility per option, a recommendation with confidence and change-conditions, and immediate next actions. Use when someone must choose among options: \"which should we pick\", \"should we do X or Y\", \"build vs buy\", \"is this worth doing\", \"help me decide\", or downstream of research/analysis that ends in a choice \u2014 including quantified comparisons that end in a pick: \"run the numbers on A vs B and choose\", \"which is cheaper/better over N years\", \"compare the costs and pick one\" (the numbers feed the decision; the deliverable is the defensible pick, not the arithmetic). Do NOT use to score a single subject 0-10 (jail-rate), to gather the evidence itself (jail-research), or to attack one option's reasoning (jail-red-team)."
+  },
+  {
+   "name": "jail-diagnose",
+   "description": "Feedback-loop-first diagnosis of hard defects \u2014 bugs, performance regressions, failing workflows, broken pipelines, \"it sometimes doesn't work\": build a tight red-capable reproduction signal BEFORE any hypothesizing, then minimize \u2192 hypothesize \u2192 instrument \u2192 fix \u2192 prove with a mandatory regression case. Use when the user says \"debug this\", \"diagnose\", reports something broken/throwing/failing/slow/flaky, or when a fix attempt failed and the cause is unclear. Do NOT use to verify a finished deliverable (jail-verify) or to iterate a working thing toward a better metric (jail-lab)."
+  },
+  {
+   "name": "jail-flow",
+   "description": "Run a whole job end to end: agree the goal, write briefs, run the work, verify it. Use for \"end to end\", \"full pipeline\", \"start to finish\". Do NOT use for one step alone."
+  },
+  {
+   "name": "jail-handoff",
+   "description": "Compact the current session into a BATON \u2014 a handoff document a fresh agent (or tomorrow's session, or a smaller-context model) can pick up and continue from without re-reading everything: state of work, decisions with why, live references to artifacts (never duplicated), next actions, and which skills to invoke. Use when context is filling up, a session is ending mid-work, the user says \"hand this off\", \"save where we are\", \"continue this later/elsewhere\", or work must move to another agent/model \u2014 and OFFER it proactively on context-pressure signals (long session, approaching compaction, recall degrading) instead of waiting to be asked. Do NOT use for the in-run structured handoff between skills (the JAIL-HANDOFF block) or for storing durable lessons (jail-memory)."
+  },
+  {
+   "name": "jail-lab",
+   "description": "Run a metric-driven EXPERIMENT LOOP on anything improvable \u2014 a prompt, a skill, code, content, a workflow, a landing page: declare one metric and a budget, then propose \u2192 bounded run \u2192 measure \u2192 keep/discard \u2192 log every experiment in an append-only audit ledger with cited evidence. Use when the user wants to \"iterate until it's better\", \"optimize this\", \"run experiments\", \"A/B this\", \"tune it\", improve something measurable, or turn a vague \"make it better\" into disciplined trials. Do NOT use when no measurable metric can exist (taste-only judgments \u2014 use jail-rate for a scored assessment) or for one-shot verification (jail-verify)."
+  },
+  {
+   "name": "jail-memory",
+   "description": "Govern what enters, stays in, and leaves durable memory or organizational knowledge \u2014 provenance-checked, deduplicated, classified, superseded-not- deleted \u2014 and run the LEARNING POSTMORTEM ritual that turns finished work into stored lessons. Implemented as a MARKDOWN MEMORY SYSTEM: a MEMORY.md index plus one dated, provenance-headed .md file per entry, written to the project workspace so it travels, diffs in git, and works on any platform. Use when saving lessons/decisions/context for future sessions (\"remember this\", \"save that for next time\"), when retrieving prior context for a new task, after completed or failed projects (\"what did we learn\"), or when another skill proposes a durable write. Do NOT use for in-conversation working notes, or for the adoption review of raw inbound data (jail-quarantine \u2014 that gate runs first)."
+  },
+  {
+   "name": "jail-orchestrate",
+   "description": "Run long or parallel work as one coordinated, routed system: decide when delegation earns its cost, scope non-overlapping nodes, route each node to a model tier and effort, run dependency waves, keep a resume ledger, check deterministically before an independent judge, escalate only failed nodes, and merge by evidence. Includes a SOLO lane. Use for \"fan this out\", \"use subagents\", \"divide this up\", \"route by model/effort\", \"keep a resume ledger\", or when jail-prompt, jail-research or jail-task-contract hands off briefs or a parallel plan. Do NOT use for short single-sitting tasks, writing briefs (jail-prompt), or human-run processes (jail-plan)."
+  },
+  {
+   "name": "jail-plan",
+   "description": "Turn intent into an executable plan \u2014 two lanes. OPERATE: convert a decision, recommendation, or idea into a runnable OPERATING WORKFLOW (trigger, inputs, actions, tool, owner, approval, output, evidence, metric, frequency, risk, testable completion). MAP: navigate work too big and foggy for one session by charting a MAP of DECISION TICKETS and resolving them one at a time until the path to a named destination is clear. Use when analysis stops at \"you should\u2026\" and someone must actually run it (\"make this operational\", \"turn this into a process\", \"who does what\", \"how do we actually do this\"), OR when a loose, months-long idea arrives with no clear path (\"we should overhaul X\", \"figure out how to enter Y\", \"no idea where to start\"). Do NOT use to scope a single up-front task (jail-task-contract) or to coordinate a multi-agent run (jail-orchestrate)."
+  },
+  {
+   "name": "jail-prompt",
+   "description": "\"Turn a vague goal into an engineered prompt or orchestrator + subagent briefs, or STOP if AI is the wrong tool. Use for \\\"write me a prompt\\\". Not for running it.\""
+  },
+  {
+   "name": "jail-prospect",
+   "description": "Screen a US private company from FREE, authoritative sources \u2014 two lanes: PROSPECT (business-brokering sell-side + consulting lens, scored brief with Likelihood-to-Sell and Consulting-Opportunity) and COMPANY SNAPSHOT (the same OSINT discipline pointed at vendor due-diligence, competitor reads, or partnership vetting). Never fabricates financials. Use when evaluating whether to approach an owner about selling or consulting, OR when vetting any named private company before relying on it. Triggers: \"research this company\", \"is this a good brokerage prospect\", \"prospect brief\", \"should I approach this owner\", \"sell-side screen\", \"consulting opportunity\", \"snapshot this vendor/company\", \"vet this vendor\", \"due diligence on X\", \"are they solid enough to sign with\", \"competitor read on X\"."
+  },
+  {
+   "name": "jail-prototype",
+   "description": "Build a THROWAWAY prototype whose only job is to answer a stated design question \u2014 \"does this logic/state model feel right?\", \"what should this look like?\", \"will this approach hold?\" \u2014 then fold the validated answer into real work, register it in the SPIKE LEDGER (so answered questions are never re-prototyped), and discard the prototype. Use when the user wants to sanity-check a design, explore variations, \"mock something up to see\", \"try it before we build it\", or when jail-decide/jail-bmc needs a cheap experiment answered by building. Do NOT use for production implementation, metric-driven iteration on an existing thing (jail-lab), or verification of finished work (jail-verify)."
+  },
+  {
+   "name": "jail-py-lab",
+   "description": "JAIL-PY machine bookkeeping for jail-lab experiment loops \u2014 runnable Python that appends measured experiments to an append-only JSONL ledger, computes keep/discard verdicts against the best-so-far, reports the trajectory, and compares ledgers or spans (A/B, wave-over-wave regression checks). Use when jail-lab is running and code execution is available: \"log this experiment\", \"what's the best so far\", \"summarize the lab ledger\", \"compare this run to the last one\", or to wire a metric command so measurement is automatic. Requires code execution (Python 3.8+, stdlib only). Not for deciding WHAT to try \u2014 that's jail-lab's discipline."
+  },
+  {
+   "name": "jail-py-toolkit",
+   "description": "JAIL-PY machine checks for prompts AND ratings \u2014 the runnable companion to jail-prompt and jail-rate-skill in one toolkit. Use when either skill calls for a machine check, or when the user asks to scan pasted input or files for secrets/API keys, lint an engineered prompt block, validate a chain manifest's handoffs, check truth-tagged claims, dry-run an output format, validate or save a skill-rating record with history deltas, measure rating variance/drift, structurally lint a skill directory, or lint a jail-orchestrate / jail-flow resume ledger. Triggers: \"scan for secrets\", \"lint this prompt\", \"validate the chain manifest\", \"dry-run the output format\", \"validate this rating\", \"save the rating\", \"check rating variance\", \"lint the skill structure\", \"lint the ledger\". Requires code execution (Python 3.8+, stdlib only). Not for authoring prompts (jail-prompt) or producing ratings (jail-rate-skill)."
+  },
+  {
+   "name": "jail-quarantine",
+   "description": "Two-sided data discipline: (1) ADOPTION GATE \u2014 discovered, scraped, bulk- captured, or extracted data lands as quarantined draft and never flows into decisions, memory, or outputs until reviewed and adopted; (2) SENSITIVE HALT \u2014 on detecting protected data (credentials, keys, tokens, PII, PHI, CUI, client-confidential, regulated, IP), stop processing that item and fail closed rather than degrade to an unsafe path. Includes an INLINE SCAN lane for everyday small pastes (\"quick check this before we use it\"). Use when ingesting external/bulk content (scrapes, imports, brain-dumps, inboxes, transcripts, found files), when pasting third-party content into the conversation (vendor emails, forwarded threads, snippets), when handling anything that might contain secrets or regulated data, or when another skill flags sensitive inputs. Do NOT use for the user's own directly-supplied working text they've asked you to edit."
+  },
+  {
+   "name": "jail-rate-skill",
+   "description": "Evaluate and rate another AI skill (its SKILL.md and support files) using the standardized 10-category Skill Rating Matrix, IDE Compatibility Matrix, and CLI Compatibility Matrix. Triggers: \"/jail-rate-skill\", \"rate this skill\", \"evaluate this skill\", \"score this skill\"."
+  },
+  {
+   "name": "jail-rate",
+   "description": "Rate and judge ANYTHING on a disciplined 0.0\u201310.0 scale \u2014 software, apps, SaaS, websites, codebases, code, hardware, physical products, people (professional/public roles only), ideas, business plans, programs, initiatives, services, businesses, content, processes \u2014 using a weighted rubric matched to what is being rated and empirical, cited evidence behind every score. Then give prioritized recommendations and a projected post-improvement rating (current \u2192 potential). Use whenever the user asks to \"rate\", \"score\", \"judge\", \"grade\", \"review\", or \"evaluate\" something; says \"how would you rate this\", \"give it a 0\u201310\", \"what's its score out of 10\", \"is this idea any good\"; or wants a before/after rating showing the upside of fixing issues. Do NOT use for rating an AI skill directory (use jail-rate-skill) or for sell-side company prospecting briefs (use jail-prospect)."
+  },
+  {
+   "name": "jail-red-team",
+   "description": "Adversarially pressure-test a plan, recommendation, analysis, design, or belief BEFORE it ships \u2014 hidden assumptions, bias patterns, missing stakeholders, dependency failures, second-order effects, and the conditions that would invalidate it; every finding carries its cheapest falsifier (the test that would disprove or confirm it). Three effort lanes down to a 10-minute PRE-MORTEM-LITE for ordinary drafts. Use when someone says \"poke holes in this\", \"what am I missing\", \"steelman the other side\", \"devil's advocate\", \"pre-mortem this\", before consequential or irreversible decisions, or when jail-decide/jail-verify routes a contested call here. Do NOT use to verify a finished deliverable's completeness (jail-verify) or to invent objections against a trivial, low-stakes choice."
+  },
+  {
+   "name": "jail-research",
+   "description": "Plan, execute, and synthesize research into TWO paired outputs \u2014 a SYNTHESIZED ANSWER (a direct prose answer with inline numbered citations, Perplexity-style) on top of a structured, auditable EVIDENCE PACKET (answerable questions, tiered dated sources, contradiction handling, honest gaps). Every claim in the answer links to a source in the packet. Use when a task needs facts gathered from internal or external sources: \"research X\", \"find evidence for\", \"what does the data say\", \"verify this claim\", background for a decision/analysis/framework, or when another skill (jail-decide, jail-strategy, jail-rate) needs grounding. Do NOT use for US-private-company sell-side prospecting (jail-prospect) or when the user supplies all facts and just wants synthesis (jail-summarize)."
+  },
+  {
+   "name": "jail-skill-miner",
+   "description": "Mine a codebase, chat history, or document set for plugin-worthy SKILLS \u2014 reusable disciplines, not app features \u2014 then dedupe candidates against the installed plugin before authoring anything. Also the suite's SELF- MAINTENANCE loop: failed eval cases and corrections repeated across sessions auto-nominate skill fixes/deltas. Use when the user asks to \"extract skills from\", \"mine this repo/history for skills\", \"what disciplines does this codebase enforce\", \"should this become a skill\", when evaluating candidate-skill lists from other tools/models, or when an eval failure / repeated correction needs turning into a skill change. Do NOT use to author an already-approved skill from scratch (follow repo conventions directly) or to rate an existing skill (jail-rate-skill)."
+  },
+  {
+   "name": "jail-strategy",
+   "description": "One evidence-grounded strategy analysis with three lanes \u2014 INTERNAL (SWOT with enforced sorting rules \u2192 TOWS strategy combinations), MACRO (PESTLE: Political/Economic/Social/Technological/Legal/Environmental factors scored and tied to a decision, each with an early-warning tripwire), or FULL SWEEP (both + cross-lane interactions). Use when asked for \"SWOT\", \"TOWS\", \"strengths and weaknesses\", \"where do we stand competitively\", \"PESTLE\", \"PESTEL\", \"macro-environment analysis\", \"external factors affecting X\", or a full strategic-landscape read before a market entry, investment, or planning cycle. Do NOT use for business-model design (jail-bmc), rating a named subject 0-10 (jail-rate), or bare evidence-gathering with no strategy output (jail-research)."
+  },
+  {
+   "name": "jail-summarize",
+   "description": "Convert complex material \u2014 analysis, research, technical findings, project state \u2014 into concise, DECISION-FORCING executive communication that leads with the answer, translates technical issues into business consequences (revenue, liability, resilience, competitive position, cost, control, timing), and ends with the decision it exists to force \u2014 no FYI briefs. Use for \"summarize this for the board/CEO/client\", \"make this executive-ready\", \"translate this technical finding\", briefing packs, decision memos, and as the final voice of a kernel chain. Do NOT use for internal working notes, raw research packets (jail-research), full decision analysis (jail-decide \u2014 this skill presents it), or plain recaps of meetings/threads with no executive audience (that's direct summarization or jail-cpr's debrief)."
+  },
+  {
+   "name": "jail-task-contract",
+   "description": "Convert an ambiguous, multithreaded, or high-stakes request into an executable TASK CONTRACT before work begins \u2014 objective, stakeholder, deliverables, constraints, non-goals, missing inputs, assumptions, risks, testable success + completion criteria, and approval-required actions. Also guards scope after work starts: a material change in goal, audience, data classification, output, or authority is a NEW contract, not a revision. Use when starting any non-trivial task, when a request has multiple threads or unclear scope, when the user says \"make sure we're aligned\", or when revisions start drifting. Do NOT use to engineer a prompt (jail-prompt) or for trivial single-step asks."
+  },
+  {
+   "name": "jail-verify",
+   "description": "Independently verify that a finished output is correct, complete, grounded, and fit for purpose BEFORE it ships \u2014 checked against its task contract with evidence from the current execution, never on another agent's say-so. Use when work claims to be done: \"verify this\", \"check before we send\", \"is this actually complete\", after any multi-agent run, before any deliverable with consequences, or whenever a completion claim lacks evidence. Do NOT use to score quality 0-10 (jail-rate), rate an AI skill directory (jail-rate-skill), or red-team a plan still being formed (jail-red-team)."
+  }
+ ],
+ "queries": [
+  {
+   "id": "trigger_evals.json::2",
+   "prompt": "can you make this prompt better? 'write me a business plan'"
+  },
+  {
+   "id": "trigger_evals.json::3",
+   "prompt": "i want to use claude to plan my wedding seating chart but i keep getting garbage back, how do i actually do this right"
+  },
+  {
+   "id": "trigger_evals.json::4",
+   "prompt": "ok here's my goal: get a spreadsheet that tells me which of my 200 SKUs to discontinue. not even sure that's an AI job tbh"
+  },
+  {
+   "id": "trigger_evals.json::5",
+   "prompt": "help me get the most out of AI for researching grad programs without wasting a ton of back-and-forth"
+  },
+  {
+   "id": "trigger_evals.json::6",
+   "prompt": "i just want a really good cold email to investors, where do i even start"
+  },
+  {
+   "id": "trigger_evals.json::7",
+   "prompt": "turn this rough idea into a proper prompt: summarize legal contracts and flag risky clauses"
+  },
+  {
+   "id": "trigger_evals.json::8",
+   "prompt": "is AI the right tool to figure out my monthly burn rate from my bank csv, or should i just use excel for that"
+  },
+  {
+   "id": "trigger_evals.json::9",
+   "prompt": "my goal is a 10-slide deck that convinces my boss to approve remote work. how should i prompt for that"
+  },
+  {
+   "id": "trigger_evals.json::10",
+   "prompt": "i wanna automate replying to support tickets but i don't trust myself to write the prompt properly"
+  },
+  {
+   "id": "trigger_evals.json::11",
+   "prompt": "run this prompt for me exactly as written: 'List the 7 wonders of the ancient world with one sentence each.'"
+  },
+  {
+   "id": "trigger_evals.json::12",
+   "prompt": "what does API stand for"
+  },
+  {
+   "id": "trigger_evals.json::13",
+   "prompt": "translate this paragraph to Spanish: 'The meeting is at noon and lunch is provided.'"
+  }
+ ]
+}

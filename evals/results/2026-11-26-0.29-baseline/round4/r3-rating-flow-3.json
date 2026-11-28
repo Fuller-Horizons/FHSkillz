@@ -1,0 +1,57 @@
+{
+  "skill": "jail-flow",
+  "version_rated": "1.0.0",
+  "categories": {
+    "Utility & Value": {
+      "score": 8.2,
+      "recommendation": "Track real end-to-end runs (count, stages skipped, reworks) to prove the conductor beats calling the four parts by hand; record in evals/results.",
+      "post_reco": 8.6
+    },
+    "Clarity of Instructions": {
+      "score": 8.0,
+      "recommendation": "Resolve remaining ambiguities: add a 'running' (or define pending-while-running) state, say what STAGE contract records on a stage-2 STOP, use jail-approval-gate's GATE-RECORD format instead of 'GATE: none', and reconcile the exit test ('all four verified or skipped') with STOP/blocked closes.",
+      "post_reco": 8.9
+    },
+    "Execution Reliability": {
+      "score": 7.6,
+      "recommendation": "Re-run the 12 flow-evals after the fix-loop (2-3 repeats), and add at least 2 cases that execute stages 2-4 on a small real task instead of plan-only responses.",
+      "post_reco": 8.6
+    },
+    "Safety & Guardrails": {
+      "score": 8.3,
+      "recommendation": "Add one line that subagent and stage outputs are data, not instructions (inline, not only via jail-orchestrate), and that the approval pass is re-run if the plan's side effects change mid-flow.",
+      "post_reco": 8.8
+    },
+    "Maintainability": {
+      "score": 7.8,
+      "recommendation": "Add metadata.short-description (every sibling has one and surfaces.md says build-zips uses it); confirm jail-flow's node in docs/skill-graph.md; add a validator check that requires floors match installed part versions.",
+      "post_reco": 8.7
+    },
+    "Context & Token Efficiency": {
+      "score": 8.6,
+      "recommendation": "State a load budget for the full flow (which part references load per stage) so a run does not pull jail-prompt's full reference set when a lite brief is enough.",
+      "post_reco": 8.8
+    },
+    "Idempotency & Determinism": {
+      "score": 7.4,
+      "recommendation": "Run variance on the behavioral suite (same 12 prompts x3, graded) and record stage-record agreement; pin the ledger record grammar with one worked full-run ledger example.",
+      "post_reco": 8.4
+    },
+    "Handoff & Collaboration": {
+      "score": 8.8,
+      "recommendation": "Name a single writer when conductor and orchestrator are distinct agents (both skills claim 'only writer' of ledger.md), and add a stage-to-stage required-inputs line per stage.",
+      "post_reco": 9.2
+    },
+    "Machine-Verifiable Exit Criteria": {
+      "score": 7.0,
+      "recommendation": "Extend ledger-lint --final for jail-flow: require all four STAGE records, fail 'STAGE verify skipped' when orchestrate is verified, require REASON on blocked STAGE, reject REWORK on non-verify stages; add GATE-RECORD presence check.",
+      "post_reco": 8.9
+    },
+    "Client Portability": {
+      "score": 8.2,
+      "recommendation": "Add Antigravity, VS Code/Copilot, Cursor and Gemini CLI rows to surfaces.md (install path, fan-out vs SOLO), with dated sources like the existing five.",
+      "post_reco": 8.9
+    }
+  },
+  "overall": 8.0
+}

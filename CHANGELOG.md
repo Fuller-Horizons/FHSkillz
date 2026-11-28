@@ -2,6 +2,25 @@
 
 All notable changes to the FHSkillz repo and its skills. Format follows [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/). Per-skill versions live in each `SKILL.md`; the plugin version lives in `marketplace.json`.
 
+## [plugin 0.30.0] — 2026-11-28
+
+**New skill jail-flow + jail-orchestrate 1.4 + ledger-lint.** 26 → 27 skills.
+- **New skill jail-flow 1.0.0**: a thin conductor that runs jail-task-contract → jail-prompt → jail-orchestrate → jail-verify on a stage ledger. It has two approval passes (once the contract is drafted, then at the stage 2→3 boundary), and delivery happens only after verify as a gated close step. Loops are capped (one brief rewrite per node, one verify rework per run), and the run closes with an exit test. Each part still works alone. Surface notes for Claude Code, OpenCode, Codex, claude.ai, ChatGPT, Gemini CLI, Cursor and Antigravity are in references/surfaces.md.
+- **jail-orchestrate 1.4.0**:
+  - Routes each node by model tier and effort, and runs nodes in dependency waves.
+  - Runs deterministic checks before an independent judge, and escalates only failed nodes, one step at a time.
+  - Adds the approval gate and least privilege. Side effects run last, and a gated node that fails or crashes blocks until a human confirms whether the action happened.
+  - Keeps an append-only resume ledger (grammar in references/ledger.md), and adds a worked parallel example and a run exit test. The core is trimmed 196 → 164 lines.
+- **jail-py-toolkit 1.9.0**: new `ledger-lint.py`, which checks NODE/STAGE/GATE-RECORD ledgers with `--final`, `--root` and `--selftest`. The validator now runs its selftest and lints every marked example ledger.
+- jail-approval-gate: GATE-RECORD takes optional `node=<id>` and `performed=no`; the machine check is ledger-lint.
+- Packaging: `build-zips.sh` runs `scripts/build_zips.py`. Files are stored 0644 with LF endings, and `metadata.short-description` is swapped in where a description exceeds claude.ai's 200-char limit. `install.sh` also links `~/.agents/skills` (`FH_AGENTS_DIR=""` skips it).
+- Evidence: `evals/results/2026-11-26-0.29-baseline/` (rounds 1–5):
+  - Trigger r4: fire 92/92, false-fire 0/18.
+  - Fable defect hunt: 40 probes.
+  - 7 executed runs.
+  - Ratings: jail-orchestrate 8.7/8.7/8.6, jail-flow 8.2/8.3/8.3.
+- Known gaps (round 6): about 20 rule cases the linter doesn't check yet, and no multi-agent run with an independent verifier yet.
+
 ## [plugin 0.29.3] — 2026-11-13
 
 No skill content changed.

@@ -290,11 +290,16 @@
         "delegate",
         "fan out",
         "long project",
-        "resume"
+        "resume",
+        "model routing",
+        "effort routing",
+        "escalation",
+        "ledger lint"
       ],
       "use_cases": [
         "Split a big job across AI helpers",
-        "Track a long build so it can resume"
+        "Track a long build so it can resume",
+        "Route each part to the cheapest model and effort that passes"
       ]
     },
     "jail-handoff": {
@@ -458,6 +463,23 @@
       "use_cases": [
         "Spot repeated work that should become a skill",
         "Dedupe skill ideas against the suite"
+      ]
+    },
+    "jail-flow": {
+      "category": "support",
+      "keywords": [
+        "end to end",
+        "full pipeline",
+        "start to finish",
+        "contract briefs run verify",
+        "workflow",
+        "conductor",
+        "approval passes",
+        "stage ledger"
+      ],
+      "use_cases": [
+        "Run a whole job from goal to verified result",
+        "Agree the goal, write briefs, run the work and check it in one flow"
       ]
     }
   }

@@ -12,7 +12,7 @@
       "name": "fh-skillz",
       "source": "./",
       "description": "Every Fuller Horizons skill. Installs all skills in one command.",
-      "version": "0.29.3",
+      "version": "0.30.0",
       "strict": false,
       "skills": [
         "./skills/jail-approval-gate",
@@ -21,7 +21,7 @@
         "./skills/jail-cpr",
         "./skills/jail-decide",
         "./skills/jail-diagnose",
-        "./skills/jail-handoff",
+        "./skills/jail-flow",
         "./skills/jail-lab",
         "./skills/jail-memory",
         "./skills/jail-orchestrate",

@@ -203,6 +203,36 @@ def run_toolkit_checks(repo_root):
         if r.returncode != 0:
             errors.append("jail-py-toolkit unit tests failed: "
                           + (r.stdout + r.stderr).strip()[-400:])
+    # 7 — ledger-lint self-test + every shipped example ledger (0.30.0)
+    ll = os.path.join(skills_dir, "jail-py-toolkit", "scripts", "ledger-lint.py")
+    if os.path.isfile(ll):
+        r = subprocess.run([sys.executable, ll, "--selftest"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            errors.append("ledger-lint --selftest failed: "
+                          + (r.stdout + r.stderr).strip()[-300:])
+        # Example ledgers: any file under skills/*/references/ named
+        # example*.md. jail-flow examples are linted with --flow.
+        for d in sorted(os.listdir(skills_dir)):
+            refs = os.path.join(skills_dir, d, "references")
+            if not os.path.isdir(refs):
+                continue
+            for f in sorted(os.listdir(refs)):
+                if not (f.startswith("example") and f.endswith(".md")):
+                    continue
+                path = os.path.join(refs, f)
+                text = open(path, encoding="utf-8").read()
+                blocks = text.split("<!-- ledger -->")[1::2] or [text]
+                for i, block in enumerate(blocks, 1):
+                    args = [sys.executable, ll, "-", "--final"]
+                    if d == "jail-flow":
+                        args.append("--flow")
+                    r = subprocess.run(args, input=block, capture_output=True, text=True)
+                    if r.returncode == 2 and "<!-- ledger -->" not in text:
+                        continue  # unmarked file with no ledger records — not a ledger example
+                    if r.returncode != 0:
+                        errors.append(f"example ledger skills/{d}/references/{f} #{i} fails ledger-lint: "
+                                      + (r.stdout + r.stderr).strip()[-300:])
     return errors
 
 

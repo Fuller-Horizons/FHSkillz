@@ -102,7 +102,7 @@ checked by **jail-py-toolkit** `handoff-lint.py`.
   jail-lab, jail-diagnose, jail-prototype, jail-handoff, jail-plan,
   jail-skill-miner, jail-prompt.
 - **Layer 2 — Workflow skills** (repeatable outcomes):
-  jail-summarize, jail-rate, jail-rate-skill, jail-prospect.
+  jail-summarize, jail-rate, jail-rate-skill, jail-prospect, jail-flow.
 - **Layer 3 — Domain packs** (call Layers 1–2, never duplicate them):
   jail-strategy, jail-bmc, jail-cpr,
   and the wave-3 roadmap (docs/ROADMAP-wave3-domain-packs.md).

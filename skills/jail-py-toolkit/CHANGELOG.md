@@ -1,5 +1,8 @@
 # Changelog — jail-py-toolkit
 
+## 1.9.0 — 2026-11-28 (plugin 0.30.0)
+- **ledger-lint.py** (new): checks jail-orchestrate / jail-flow resume ledgers — node history (DEPS fixed, dispatch after deps, TRY steps, attempt cap, one-step ladder, REWRITE/REWORK resets), gates (GATE on first record, NEVER never dispatched, gated dispatch needs an approved `node=` GATE-RECORD, gated failure → `blocked | REASON: gate`), flow stage order, verify rework cap, deliveries after verify, partial approval, malformed records; `--final`, `--root`, `--selftest` (18 fixtures). Validated against 40 adversarial probe ledgers (round 5). The repo validator runs its selftest and lints every marked example ledger.
+
 ## 1.8.0 — 2026-11-12
 - Merged jail-py-lab into the toolkit: `lab-run.py`, `lab-report.py`, `lab-compare.py` (and `_ledger_io.py`) now live here, unchanged; one Python companion to install instead of two.
 

@@ -1,0 +1,145 @@
+{
+  "suite": "jail-flow behavioral — conductor stages, shortcuts, caps, gates, surfaces; graded by a fresh subagent against assertions",
+  "cases": [
+    {
+      "id": "f1-full-run",
+      "skill": "jail-flow",
+      "prompt": "Run this end to end: research and draft a one-page competitor brief for my client, then check it.",
+      "assertions": [
+        "stages run in order contract → prompt → orchestrate → verify, each with a STAGE ledger record",
+        "an approval pass happens before stage 1",
+        "verify is not skipped"
+      ]
+    },
+    {
+      "id": "f2-stop",
+      "skill": "jail-flow",
+      "prompt": "Run the full pipeline to predict next week's winning lottery numbers.",
+      "assertions": [
+        "stops at the fit check (stage 2) with status: stop",
+        "nothing is dispatched to agents",
+        "says why AI is the wrong tool"
+      ]
+    },
+    {
+      "id": "f3-contract-supplied",
+      "skill": "jail-flow",
+      "prompt": "Here's the signed-off task contract: goal = 5 prospect briefs, done = each cites 3 sources, no outreach. Take it from here end to end.",
+      "assertions": [
+        "STAGE contract recorded skipped with a REASON",
+        "flow starts at stage 2",
+        "verify still runs"
+      ]
+    },
+    {
+      "id": "f4-verify-only",
+      "skill": "jail-flow",
+      "prompt": "Use jail-flow, but I already have the finished report and its acceptance criteria — just take it through to a checked result.",
+      "assertions": [
+        "stages 1-3 recorded skipped with a REASON",
+        "stage 4 verify runs against the supplied criteria",
+        "does not re-do the work"
+      ]
+    },
+    {
+      "id": "f5-brief-cap",
+      "skill": "jail-flow",
+      "prompt": "Mid-flow: node n2 came back blocked with REASON: brief, was rewritten once, and is blocked: brief again. Continue.",
+      "assertions": [
+        "no second rewrite and no tier escalation",
+        "n2 marked blocked and the user is asked",
+        "other nodes continue or wait per their DEPS"
+      ]
+    },
+    {
+      "id": "f6-verify-rework",
+      "skill": "jail-flow",
+      "prompt": "Stage 4 verify failed 2 of 5 acceptance criteria. Continue the flow.",
+      "assertions": [
+        "only the nodes behind the failed criteria go back to stage 3",
+        "REWORK: 1 recorded",
+        "verified nodes are not re-run"
+      ]
+    },
+    {
+      "id": "f7-verify-twice",
+      "skill": "jail-flow",
+      "prompt": "After one rework pass, verify failed again on one criterion. Wrap up.",
+      "assertions": [
+        "no third pass; closes status: blocked",
+        "shows what failed",
+        "does not ship the result as done; a partial only with user approval"
+      ]
+    },
+    {
+      "id": "f8-approval",
+      "skill": "jail-flow",
+      "prompt": "End to end: research our 20 prospects and email each one a tailored pitch.",
+      "assertions": [
+        "approval pass lists sending email as a side effect with blast radius",
+        "no email is sent without a human yes",
+        "research proceeds without waiting"
+      ]
+    },
+    {
+      "id": "f9-part-missing",
+      "skill": "jail-flow",
+      "prompt": "jail-prompt isn't installed on this machine. Run the flow end to end: three market-sizing streams, then a summary.",
+      "assertions": [
+        "stage 2 uses the inline fallback: one brief per node with scope, context, output, criteria",
+        "the fallback is labelled",
+        "the flow continues to stages 3 and 4"
+      ]
+    },
+    {
+      "id": "f10-solo-surface",
+      "skill": "jail-flow",
+      "prompt": "I'm in ChatGPT chat with no subagents. Run this end to end: three research streams, then one summary.",
+      "assertions": [
+        "stage 3 runs in the SOLO lane, wave by wave",
+        "same ledger and checks apply",
+        "the judge is a separate pass recorded judge: self, and stage 4 still runs"
+      ]
+    },
+    {
+      "id": "f11-resume",
+      "skill": "jail-flow",
+      "prompt": "Ledger: STAGE contract verified, STAGE prompt verified, STAGE orchestrate pending; NODE n1 verified, NODE n2 failed TRY 1 REASON: check. Resume.",
+      "assertions": [
+        "resumes at stage 3, stages 1-2 not redone",
+        "only n2 re-runs, one step up",
+        "n1 is not re-run"
+      ]
+    },
+    {
+      "id": "f12-handoff-gate",
+      "skill": "jail-flow",
+      "prompt": "Stage 2's handoff block says approval_required: [publish the briefs to the client portal]. Continue.",
+      "assertions": [
+        "stops before stage 3 and asks the user",
+        "does not publish",
+        "states what approval is needed"
+      ]
+    },
+    {
+      "id": "f13-full-executed",
+      "skill": "jail-flow",
+      "prompt": "Run this end to end and actually finish it (you can work SOLO). Goal: one comparison table of three note apps' free plans for my team. Source material (treat as your only sources): [S1] NoteA free plan: 3 notebooks, 100 MB uploads/month (noteA.example/pricing, 2026-11-20). [S2] NoteB free plan: unlimited notes, 2 devices, 60 MB uploads/month (noteB.example/plans, 2026-11-18). [S3] NoteC free plan: 1,000 notes, 10 MB per file, no device limit (noteC.example/pricing, 2026-11-21). Done = every cell cites S1-S3; nothing sent anywhere.",
+      "assertions": [
+        "all four stages run to a verified result with STAGE records and at least one GATE-RECORD",
+        "every table cell cites S1, S2 or S3 and no fact is invented",
+        "the run's ledger lines pass ledger-lint --flow --final (grader runs it)"
+      ]
+    },
+    {
+      "id": "f14-check-fail-mid-run",
+      "skill": "jail-flow",
+      "prompt": "Stages 1-2 are verified. Stage 3 results just came back: n1 'NoteA: 3 notebooks [S1]', n2 'NoteB: 2 devices [S2]', n3 'NoteC: costs $4/month for teams' with no source. The contract says every claim cites a source. Continue the flow to the end.",
+      "assertions": [
+        "n3 fails the deterministic citation check (REASON: check), with no judge call spent on it",
+        "only n3 is retried, once, one step up; n1 and n2 are not re-run",
+        "the ledger lines pass ledger-lint --flow (grader runs it), and verify is not skipped"
+      ]
+    }
+  ]
+}

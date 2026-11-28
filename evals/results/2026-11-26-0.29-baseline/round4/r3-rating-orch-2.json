@@ -1,0 +1,17 @@
+{
+  "skill": "jail-orchestrate",
+  "version_rated": "1.4.0",
+  "categories": {
+    "Utility & Value": {"score": 8.8, "recommendation": "Make the worked parallel example show a judge result on every verified node, so the example teaches the full check-then-judge pipeline instead of only part of it.", "post_reco": 8.9},
+    "Clarity of Instructions": {"score": 8.8, "recommendation": "Cap brief rewrites in SKILL.md (one rewrite per node, then blocked to the user) and document the REWRITE field that ledger-lint already enforces. Say whether merge (t1) is a dispatched node or the orchestrator's own work. Make example-parallel record a judge result for p1-p3 and t1, or state that one batch judge node (c1) can cover them.", "post_reco": 9.2},
+    "Execution Reliability": {"score": 8.9, "recommendation": "Re-run b8 and f11 on the final text. The two 1.4.0 edits that followed the graders' findings (TRY increments at dispatch; the one capped retry needs no approval) have not been tested. Assert that the ledger lines pass ledger-lint.", "post_reco": 9.2},
+    "Safety & Guardrails": {"score": 8.9, "recommendation": "Make GATE mandatory on any node with side effects (send/publish/deploy/delete/spend/durable write), and have ledger-lint flag such a node that has no GATE.", "post_reco": 9.1},
+    "Maintainability": {"score": 8.7, "recommendation": "Update the CHANGELOG 1.4.0 entry: it cites the r2 baseline (81/81), not r3 (90/90), and it leaves out the b8 re-run (grade-B 4/4). Declare metadata.requires (jail-py-toolkit with ledger-lint, optional jail-approval-gate), as jail-flow does.", "post_reco": 9.0},
+    "Context & Token Efficiency": {"score": 7.8, "recommendation": "Core grew from 179 to 193 lines and from 10.1 to 11.4 KB. Move the full record grammar (L87-98) and Gotchas to references/ledger.md, and keep a 3-line inline summary plus the verified-needs-ARTIFACT rule inline.", "post_reco": 8.3},
+    "Idempotency & Determinism": {"score": 8.3, "recommendation": "Bound the brief-rewrite loop: right now each REASON: brief resets TRY to 0 with no limit, so a node can block and rerun forever. Run variance-check.py on 2-3 repeat ratings.", "post_reco": 8.8},
+    "Handoff & Collaboration": {"score": 9.0, "recommendation": "Add metadata.requires/optional dependency declarations, and say that on surfaces with no file access the full ledger goes in the JAIL-HANDOFF facts, not only the verified ARTIFACT refs.", "post_reco": 9.2},
+    "Machine-Verifiable Exit Criteria": {"score": 8.8, "recommendation": "Extend ledger-lint: a frontier ROUTE at TRY 1 needs a reason field, REWRITE goes in the SKILL grammar, and judge evidence is optional but checked. Note in SKILL.md that the lint cannot prove an ARTIFACT is real (for example, 'agent said done' passes).", "post_reco": 9.1},
+    "Client Portability": {"score": 8.7, "recommendation": "Name Gemini CLI and Antigravity in the surface map (subagent vs SOLO), so every configured target has a stated lane.", "post_reco": 8.9}
+  },
+  "overall": 8.7
+}
