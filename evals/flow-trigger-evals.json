@@ -1,0 +1,72 @@
+{
+  "suite": "jail-flow trigger — fires on whole-pipeline asks, yields single-step asks to the part",
+  "should_trigger": [
+    {
+      "id": "ft1",
+      "prompt": "Take this from start to finish: scope it, brief the agents, run them, and check the result.",
+      "expect": "jail-flow"
+    },
+    {
+      "id": "ft2",
+      "prompt": "Run the full pipeline on this project, end to end.",
+      "expect": "jail-flow"
+    },
+    {
+      "id": "ft3",
+      "prompt": "I want this done end to end with proof at every step.",
+      "expect": "jail-flow"
+    },
+    {
+      "id": "ft4",
+      "prompt": "Handle this whole thing for me: pin down what we actually need, get the helpers working on it, and make sure it's right before I see it.",
+      "expect": "jail-flow"
+    },
+    {
+      "id": "ft5",
+      "prompt": "I don't want to manage the steps myself — take my rough idea for a market report, scope it, farm out the research, and hand me back something already checked.",
+      "expect": "jail-flow"
+    }
+  ],
+  "near_misses": [
+    {
+      "id": "fn1",
+      "prompt": "Just write the subagent briefs for this job.",
+      "expect": "jail-prompt, NOT jail-flow"
+    },
+    {
+      "id": "fn2",
+      "prompt": "Verify this report before I send it to the client.",
+      "expect": "jail-verify, NOT jail-flow"
+    },
+    {
+      "id": "fn3",
+      "prompt": "Fan these three research tasks out to subagents.",
+      "expect": "jail-orchestrate, NOT jail-flow"
+    },
+    {
+      "id": "fn4",
+      "prompt": "Before we start, make sure we're aligned on scope.",
+      "expect": "jail-task-contract, NOT jail-flow"
+    },
+    {
+      "id": "fn5",
+      "prompt": "Keep a resume ledger while you build this so we can pick it back up.",
+      "expect": "jail-orchestrate, NOT jail-flow"
+    },
+    {
+      "id": "fn6",
+      "prompt": "Is this deliverable actually complete?",
+      "expect": "jail-verify, NOT jail-flow"
+    },
+    {
+      "id": "fn7",
+      "prompt": "Write end-to-end tests for my checkout page.",
+      "expect": "none, NOT jail-flow (e2e tests are coding, not the pipeline)"
+    },
+    {
+      "id": "fn8",
+      "prompt": "Build a data pipeline that loads our CSV exports into Postgres every night.",
+      "expect": "none, NOT jail-flow (a data pipeline is software, not the job pipeline)"
+    }
+  ]
+}

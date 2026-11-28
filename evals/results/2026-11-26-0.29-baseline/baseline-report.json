@@ -1,0 +1,20 @@
+{
+ "fire_total": 81,
+ "fire_ok": 80,
+ "fire_rate": 0.9877,
+ "nofire_total": 16,
+ "nofire_ok": 16,
+ "false_fire_rate": 0.0,
+ "gate_95_5": "PASS",
+ "failures": [
+  {
+   "id": "wave2-trigger-evals.json::wn2",
+   "pick": "jail-memory",
+   "accept": [
+    "jail-handoff"
+   ],
+   "kind": "fire",
+   "prompt": "Save where we are so tomorrow's session can pick this up."
+  }
+ ]
+}

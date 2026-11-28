@@ -2,9 +2,11 @@
 
 It runs a long or multi-part job as one coordinated system. It only marks a step done when a real result proves it.
 
-Part of the **[FHSkillz](../../README.md)** collection. Version 1.3.0.
+Part of the **[FHSkillz](../../README.md)** collection. Version 1.4.0.
 
 ## What it does
+
+New in 1.4.0: each step gets a suggested model size and effort level (start cheap), quick automatic checks run before any judge, and only failed steps get one retry at a higher level.
 
 First, it checks if the job needs more than one agent. Splitting work across agents costs time and focus, so it must earn that cost back. If the job does split, each agent gets one clear job and only the facts that job needs. Either way, the skill keeps a ledger. A ledger is a running list of steps. Each step gets a status and a piece of proof — a file, a log, or a test result — that shows the step is really done. A step only counts as done when that proof exists. This makes the job resumable. You can pick it back up from the last proven step. You never restart from a guess.
 
@@ -30,7 +32,7 @@ You get a short decision: one agent, or a squad. You get a step-by-step ledger w
 
 > We're cutting a release today. Before I keep going, run one pass to check the repo is clean. The skill checks still pass. The plugin file still lists every skill. Only doc files changed. Keep a resume ledger in case this gets cut off.
 
-**It produces:**
+**It produces** (a real run from the 0.25 release, when the repo had 26 skills; ledger lines updated to the 1.4 format):
 
 ```
 Gate 1 — Is delegation worth it?
@@ -45,11 +47,11 @@ Dependency graph (3 nodes, sequential):
 2. N2 — marketplace.json <-> skills/ folder parity
 3. N3 — working-tree scope audit (confirm nothing outside README.md changed)
 ...
-NODE N1 | STATUS: verified | ARTIFACT: `python3 scripts/validate-skills.py` — exit 0, final line "[+] Validation Succeeded! All checks passed." (36 files scanned)
+NODE N1 | STATUS: verified | DEPS: - | JUDGE: self | GATE: AUTO | ARTIFACT: `python3 scripts/validate-skills.py` — exit 0, final line "[+] Validation Succeeded! All checks passed." (36 files scanned)
 ...
-NODE N2 | STATUS: verified | ARTIFACT: inline parity check — "marketplace count: 26", "folder count: 26", "match: True", "folders not in marketplace: set()", "marketplace entries with no folder: set()"
+NODE N2 | STATUS: verified | DEPS: N1 | JUDGE: self | GATE: AUTO | ARTIFACT: inline parity check — "marketplace count: 26", "folder count: 26", "match: True", "folders not in marketplace: set()", "marketplace entries with no folder: set()"
 ...
-NODE N3 | STATUS: verified | ARTIFACT: `git status --short` — 13 modified paths, 13/13 match `skills/*/README.md`, 0 outside that pattern
+NODE N3 | STATUS: verified | DEPS: N2 | JUDGE: self | GATE: AUTO | ARTIFACT: `git status --short` — 13 modified paths, 13/13 match `skills/*/README.md`, 0 outside that pattern
 ```
 
 ## More

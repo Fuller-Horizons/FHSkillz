@@ -1,0 +1,17 @@
+{
+  "skill": "jail-orchestrate",
+  "version_rated": "1.4.0",
+  "categories": {
+    "Utility & Value": {"score": 8.9, "recommendation": "Add one SOLO-lane resume example (crash mid-run, then resume from the last verified node), so the lane with the widest reach has a worked example of its main payoff, not just the README release check.", "post_reco": 9.0},
+    "Clarity of Instructions": {"score": 8.9, "recommendation": "Say whether optional fields (GATE, TOOLS, WHY) carry forward under 'latest record wins' or must be repeated; the example puts GATE: auto only on pending records, so the winning verified records have no GATE. Say whether WHY applies when a retry escalates into frontier (TRY 2). Merge the duplicate WHY rule (L78 and L98).", "post_reco": 9.2},
+    "Execution Reliability": {"score": 9.0, "recommendation": "Re-run b10, b11 and f14 on the final text. The r4 fix-loop edits (TRY restarts at 0 after a brief fix; a retry that needs user-only input stays unspent) came after grading and are untested. b11 wrote TRY: 1 where the prose said 0.", "post_reco": 9.2},
+    "Safety & Guardrails": {"score": 8.8, "recommendation": "State that a retry or crash-resume of a side-effect node (send/publish/deploy/delete/spend) needs a fresh approval and an outcome check first. Today 'the one capped retry needs no user approval' plus 'restart failed nodes' can repeat an email or deploy that half-ran before the crash.", "post_reco": 9.2},
+    "Maintainability": {"score": 8.8, "recommendation": "Refresh the CHANGELOG 'Validated by' line: it still cites baseline r3 (90/90, 0/16) and ratings up to 8.4; the record of run is r4 92/92 / 0/18, grade-3 b8/b10/b11 9/9. Fix the claim that README ledger lines are linted by the repo validator: validate-skills.py lints only references/example*.md. Either lint marked README blocks or reword.", "post_reco": 9.1},
+    "Context & Token Efficiency": {"score": 7.9, "recommendation": "The core is still 193 lines / 11.1 KB after the grammar and Gotchas moved out; new rules filled the space. Move the Surface map, the Route + waves detail and the long brief-rewrite paragraph (step 4) to references/routing.md and ledger.md, keeping one-line pointers. Target is 150 lines or fewer.", "post_reco": 8.4},
+    "Idempotency & Determinism": {"score": 8.6, "recommendation": "Make crash-resume idempotent for side-effect nodes: before re-running a failed|crash node with a GATE, check whether its side effect already happened (sent log, deploy id) and record that check as the ARTIFACT. Run variance-check.py across the three repeat ratings of this round.", "post_reco": 9.0},
+    "Handoff & Collaboration": {"score": 9.1, "recommendation": "Have the JAIL-HANDOFF facts carry the ledger path or the inline ledger, so a resume on another surface does not depend on reading facts prose.", "post_reco": 9.2},
+    "Machine-Verifiable Exit Criteria": {"score": 9.0, "recommendation": "Extend ledger-lint to enforce two rules the text calls mandatory but the lint passes. (1) JUDGE on every verified record: a verified line with no JUDGE passes --final. (2) The one-step ladder: fast/med failed, then frontier/high verified at TRY 2, passes. Add both to --selftest.", "post_reco": 9.3},
+    "Client Portability": {"score": 8.8, "recommendation": "Give the SOLO fallback on chat-only surfaces a copyable ledger block template (no file access), and name how to confirm subagent support on Gemini CLI and Cursor rather than leaving it 'unconfirmed'.", "post_reco": 9.0}
+  },
+  "overall": 8.8
+}

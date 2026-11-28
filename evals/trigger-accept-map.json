@@ -3,7 +3,8 @@
  "_exclude_files": [
   "evals.json",
   "kernel-evals.json",
-  "jail-rate-evals.json"
+  "jail-rate-evals.json",
+  "flow-evals.json"
  ],
  "kernel-trigger-evals.json::k1": {
   "accept": [
@@ -694,5 +695,95 @@
    "jail-cpr"
   ],
   "kind": "fire"
+ },
+ "kernel-trigger-evals.json::k-route": {
+  "accept": [
+   "jail-orchestrate"
+  ],
+  "kind": "fire"
+ },
+ "kernel-trigger-evals.json::n-route": {
+  "accept": [
+   "jail-prompt"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::ft1": {
+  "accept": [
+   "jail-flow"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::ft2": {
+  "accept": [
+   "jail-flow"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::ft3": {
+  "accept": [
+   "jail-flow"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn1": {
+  "accept": [
+   "jail-prompt"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn2": {
+  "accept": [
+   "jail-verify"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn3": {
+  "accept": [
+   "jail-orchestrate"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn4": {
+  "accept": [
+   "jail-task-contract"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn5": {
+  "accept": [
+   "jail-orchestrate"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn6": {
+  "accept": [
+   "jail-verify"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::ft4": {
+  "accept": [
+   "jail-flow"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::ft5": {
+  "accept": [
+   "jail-flow"
+  ],
+  "kind": "fire"
+ },
+ "flow-trigger-evals.json::fn7": {
+  "accept": [
+   "none"
+  ],
+  "kind": "nofire"
+ },
+ "flow-trigger-evals.json::fn8": {
+  "accept": [
+   "none"
+  ],
+  "kind": "nofire"
  }
 }

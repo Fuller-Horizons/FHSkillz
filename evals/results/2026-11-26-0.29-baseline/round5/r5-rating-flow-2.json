@@ -1,0 +1,57 @@
+{
+  "skill": "jail-flow",
+  "version_rated": "1.0.0",
+  "categories": {
+    "Utility & Value": {
+      "score": 8.3,
+      "recommendation": "Add one measured case comparing the flow against the same four parts called by hand (rework2-style early stop vs ad-hoc), so the conductor's value is shown, not asserted.",
+      "post_reco": 8.6
+    },
+    "Clarity of Instructions": {
+      "score": 8.2,
+      "recommendation": "State who may approve a user-approved partial (tier PER-ACTION, named approver, recorded after STAGE orchestrate is blocked); fix surfaces.md 'Install all seven skills ... (nine rows below)'; add a delivery-close example ledger to references/examples.md.",
+      "post_reco": 8.7
+    },
+    "Execution Reliability": {
+      "score": 8.4,
+      "recommendation": "Re-run behavioral suite f1-f14 on the round-5 text, add a fan-out (non-SOLO) executed run and one run with an independent verifier, and add a behavioral case for delivery-after-verify.",
+      "post_reco": 8.9
+    },
+    "Safety & Guardrails": {
+      "score": 8.0,
+      "recommendation": "In ledger-lint: count a node=<id> delivery approval only if it appears after the first verified STAGE verify; require the 'partial' approval to be PER-ACTION with a named approver and after orchestrate blocked; flag verified stage-3 nodes whose ARTIFACT/log names look side-effecting when GATE is AUTO.",
+      "post_reco": 8.8
+    },
+    "Maintainability": {
+      "score": 8.2,
+      "recommendation": "Bump metadata.version (1.0.0 has absorbed four rounds of semantic changes incl. delivery-after-verify) and split the CHANGELOG into real versions; add the q-probes as selftest fixtures.",
+      "post_reco": 8.7
+    },
+    "Context & Token Efficiency": {
+      "score": 8.5,
+      "recommendation": "Move the delivery/partial detail (Approval passes paragraph 2, Loops last bullet) to references/ and keep one-line rules in the core to get back toward 130 lines.",
+      "post_reco": 8.8
+    },
+    "Idempotency & Determinism": {
+      "score": 8.2,
+      "recommendation": "Record a variance-check.py artifact over the three CRM run outcomes and the repeat ratings, and lint ts monotonicity (crm2 wrote estimated, out-of-order ts).",
+      "post_reco": 8.7
+    },
+    "Handoff & Collaboration": {
+      "score": 8.8,
+      "recommendation": "Add a handoff lint: the closing JAIL-HANDOFF status must match the ledger (partial when a delivery GATE-RECORD is denied; blocked when a stage is blocked).",
+      "post_reco": 9.1
+    },
+    "Machine-Verifiable Exit Criteria": {
+      "score": 8.4,
+      "recommendation": "Close the 6 lint gaps found by probes q01/q02/q03/q06/q08/q10: gate-pass placement, delivery approval timing, partial approver/timing, NODE records before STAGE prompt verified, and a verified dependent of a reworked node must be re-run.",
+      "post_reco": 9.2
+    },
+    "Client Portability": {
+      "score": 8.4,
+      "recommendation": "Re-verify the VS Code row against current docs and extend install.sh to Antigravity's global skill paths.",
+      "post_reco": 8.8
+    }
+  },
+  "overall": 8.3
+}

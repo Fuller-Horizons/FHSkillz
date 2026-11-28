@@ -1,0 +1,57 @@
+{
+  "skill": "jail-flow",
+  "version_rated": "1.0.0",
+  "categories": {
+    "Utility & Value": {
+      "score": 8.4,
+      "recommendation": "Add one measured comparison: the same job run through jail-flow vs the four parts called by hand (sends prevented, wasted runs, tokens), so the conductor's value is shown, not asserted.",
+      "post_reco": 8.7
+    },
+    "Clarity of Instructions": {
+      "score": 8.0,
+      "recommendation": "Add example ledgers for the three round-5 rules that have none: delivery node after verify (approved and unanswered), a user-approved partial, and a stage blocked on the user with the 'awaiting <stage>' chain; trim the 1,407-word core back toward ~1,150 by moving the approval/delivery detail to a reference.",
+      "post_reco": 8.7
+    },
+    "Execution Reliability": {
+      "score": 8.2,
+      "recommendation": "Re-run the trigger evals and behavioral suite f1-f14 on the 1.0.0 round-5 text, and add 2+ executed runs on the final text with a fan-out surface and an independent verifier (all 7 runs were SOLO and self-verified; only crm3 and rework2 are flow runs on the final text).",
+      "post_reco": 8.8
+    },
+    "Safety & Guardrails": {
+      "score": 8.2,
+      "recommendation": "In ledger-lint: require a delivery node's approving GATE-RECORD to sit after the passing STAGE verify; require the 'partial' GATE-RECORD to have tier PER-ACTION/BATCHABLE and a named approver instead of a substring match; flag stage-3 nodes whose ARTIFACT names a send/publish log when GATE is AUTO and TOOLS is absent.",
+      "post_reco": 8.9
+    },
+    "Maintainability": {
+      "score": 8.2,
+      "recommendation": "Bump metadata.version on behavior changes (rounds 2, 4 and 5 all sit under 1.0.0 in CHANGELOG and README) and have the validator fail when a CHANGELOG section gains entries without a version bump.",
+      "post_reco": 8.7
+    },
+    "Context & Token Efficiency": {
+      "score": 8.4,
+      "recommendation": "Move the Approval passes / Delivery block (about 25 lines) to references/approvals.md with a 3-line inline summary; state the rough token cost of the four-part chain in Gate 0.",
+      "post_reco": 8.7
+    },
+    "Idempotency & Determinism": {
+      "score": 8.3,
+      "recommendation": "Run variance-check.py over this round's 2-3 rating records and record the drift; repeat the CRM job a 4th time on a fan-out surface to show the output is stable across lanes.",
+      "post_reco": 8.7
+    },
+    "Handoff & Collaboration": {
+      "score": 8.7,
+      "recommendation": "Add a handoff lint (or a ledger-lint mode) for the between-stage check: status/unknowns/approval_required present, blocked/stop halts, non-empty approval_required stops only for items the next stage needs.",
+      "post_reco": 9.0
+    },
+    "Machine-Verifiable Exit Criteria": {
+      "score": 8.3,
+      "recommendation": "Close the 8 lint gaps from probes-jail-flow-3: approval placement (pass 1 after contract, pass 2 after STAGE prompt verified), no NODE dispatch before STAGE prompt is verified/skipped, REWRITE cap per node across history, verify 'blocked' only after a failure or with REASON awaiting/rework/second failure, 'awaiting <stage>' REASON on downstream blocked stages.",
+      "post_reco": 9.1
+    },
+    "Client Portability": {
+      "score": 8.5,
+      "recommendation": "Re-verify the VS Code (Copilot) row against current docs (still sourced from 2026-07 repo research) and extend install.sh to Antigravity's global skill paths.",
+      "post_reco": 8.8
+    }
+  },
+  "overall": 8.3
+}

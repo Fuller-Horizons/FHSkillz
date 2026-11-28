@@ -1,0 +1,57 @@
+{
+  "skill": "jail-flow",
+  "version_rated": "1.0.0",
+  "categories": {
+    "Utility & Value": {
+      "score": 8.2,
+      "recommendation": "Add one measured case comparing the full flow against calling the four parts ad hoc (same task, same grader), so the conductor's value over jail-orchestrate alone is shown, not asserted.",
+      "post_reco": 8.6
+    },
+    "Clarity of Instructions": {
+      "score": 7.8,
+      "recommendation": "Add worked ledgers to references/examples.md for the rules that only exist in prose: a gated delivery node after verify (approved and unapproved), a user-approved partial, and a stage blocked on the user with later stages 'awaiting <stage>'. Fix the 'seven skills (nine rows below)' wording in surfaces.md.",
+      "post_reco": 8.5
+    },
+    "Execution Reliability": {
+      "score": 8.2,
+      "recommendation": "Re-run the behavioral suite f1-f14 and the trigger evals on the round-5 text, and add at least two post-fix runs with a separate grader (not JUDGE: self) and one real subagent fan-out run.",
+      "post_reco": 8.8
+    },
+    "Safety & Guardrails": {
+      "score": 8.3,
+      "recommendation": "In ledger-lint, reject an approved node=<id> GATE-RECORD for a delivery node that appears before the verified STAGE verify (the text says the user approves after seeing the verified result; probe q15 passes). Also flag ARTIFACT notes with send/post/email/deploy verbs on GATE: AUTO nodes that declare no TOOLS (probe q18 passes).",
+      "post_reco": 8.9
+    },
+    "Maintainability": {
+      "score": 7.6,
+      "recommendation": "Bump metadata.version per release (the round-2, round-4 and round-5 rule changes all sit under 1.0.0 in CHANGELOG.md) and add a validator check that a changed SKILL.md has a new version and CHANGELOG heading.",
+      "post_reco": 8.5
+    },
+    "Context & Token Efficiency": {
+      "score": 8.3,
+      "recommendation": "Move the delivery and partial-approval detail (lines on delivery, partial, carry-forward approvals) into a references/ file with a one-line pointer; SKILL.md grew from 131 to 157 lines this round.",
+      "post_reco": 8.7
+    },
+    "Idempotency & Determinism": {
+      "score": 7.8,
+      "recommendation": "Run variance-check.py over 2-3 repeat behavioral runs per scenario (the CRM x3 convergence is good evidence, but it is one scenario) and over repeat ratings; store the drift record in evals/results/.",
+      "post_reco": 8.5
+    },
+    "Handoff & Collaboration": {
+      "score": 8.6,
+      "recommendation": "Add a lint or validator check of the between-stage JAIL-HANDOFF blocks (status/unknowns/approval_required present, approval_required holds authorizations only), since today it is a prose-only rule.",
+      "post_reco": 9.0
+    },
+    "Machine-Verifiable Exit Criteria": {
+      "score": 8.6,
+      "recommendation": "Make the one-rewrite-per-node cap history-checked (probe q05: two REWRITE: 1 cycles on one node pass --final), and reject GATE-RECORD ts values later than the newest file mtime or the run clock (probe q11).",
+      "post_reco": 9.1
+    },
+    "Client Portability": {
+      "score": 8.2,
+      "recommendation": "Execute one run on a surface with real subagents (Claude Code or Codex) and one on claude.ai with code execution off, and re-verify the VS Code row (still marked from 2026-07 research).",
+      "post_reco": 8.7
+    }
+  },
+  "overall": 8.2
+}

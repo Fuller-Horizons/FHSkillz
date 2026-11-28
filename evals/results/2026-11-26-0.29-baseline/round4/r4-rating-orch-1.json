@@ -1,0 +1,57 @@
+{
+  "skill": "jail-orchestrate",
+  "version_rated": "1.4.0",
+  "categories": {
+    "Utility & Value": {
+      "score": 8.8,
+      "recommendation": "Add more jail-flow / jail-plan / jail-council near-miss cases to the no-fire set (18 today).",
+      "post_reco": 9.0
+    },
+    "Clarity of Instructions": {
+      "score": 8.8,
+      "recommendation": "State whether latest-record-wins replaces the whole record or merges fields (the example drops GATE/TOOLS on later records); say a deterministic-check failure cannot be relabelled REASON: brief unless the brief text is quoted as contradictory; say TRY >= 1 on any verified node.",
+      "post_reco": 9.1
+    },
+    "Execution Reliability": {
+      "score": 9.0,
+      "recommendation": "Re-run b10/f14 on the final text to test the two r4 clarifications (retry unspent when user input is missing; rerun after a brief fix restarts at TRY 0).",
+      "post_reco": 9.2
+    },
+    "Safety & Guardrails": {
+      "score": 8.9,
+      "recommendation": "Require GATE on every node (auto for read-only) so ledger-lint can enforce it; close the check-to-brief relabel loophole.",
+      "post_reco": 9.2
+    },
+    "Maintainability": {
+      "score": 8.7,
+      "recommendation": "Refresh the CHANGELOG Validated-by line (it cites r3 and 8.4; current evidence is r4 92/92, 0/18, 50/51). Either lint README NODE lines in validate-skills.py or drop the claim that the validator lints them.",
+      "post_reco": 9.0
+    },
+    "Context & Token Efficiency": {
+      "score": 7.9,
+      "recommendation": "The core is still 193 lines / 11.1 KB after the grammar move. Move Check/judge/escalate steps 3-4 detail and the surface map to references and keep 2-line summaries, for a target of about 160 lines.",
+      "post_reco": 8.4
+    },
+    "Idempotency & Determinism": {
+      "score": 8.5,
+      "recommendation": "Run variance-check.py on 2-3 repeat ratings; define the record-merge semantics so two readers resolve the same latest state.",
+      "post_reco": 8.9
+    },
+    "Handoff & Collaboration": {
+      "score": 9.1,
+      "recommendation": "List jail-verify and jail-handoff as optional in metadata.requires so the chain dependencies can be read by a machine.",
+      "post_reco": 9.2
+    },
+    "Machine-Verifiable Exit Criteria": {
+      "score": 8.9,
+      "recommendation": "ledger-lint: require JUDGE on verified nodes, reject verified at TRY 0, check the one-step escalation ladder between a failed record and its retry, and check that a brief-fix rerun uses the original ROUTE.",
+      "post_reco": 9.3
+    },
+    "Client Portability": {
+      "score": 8.9,
+      "recommendation": "Mark the Codex/OpenCode subagent lane as tested or untested, and add a one-line rule for classifying any surface not on the list.",
+      "post_reco": 9.0
+    }
+  },
+  "overall": 8.8
+}

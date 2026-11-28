@@ -1,0 +1,17 @@
+{
+  "skill": "jail-flow",
+  "version_rated": "1.0.0",
+  "categories": {
+    "Utility & Value": {"score": 7.8, "recommendation": "Add a Rule 11 entry gate to SKILL.md: when the job is one sitting or has one node, hand it to the single part skill instead of running all four stages. Add one fully executed end-to-end eval in place of the plan-only cases.", "post_reco": 8.3},
+    "Clarity of Instructions": {"score": 7.6, "recommendation": "Give the GATE record an exact one-line format. Re-gate side effects that first appear in stage 2 briefs. Say how a whole-result verify failure that has no single node behind it is reworked. Label the fallbacks for stages 1-3, not only stage 4. Change 'adds no rules of its own' to 'adds only routing rules'.", "post_reco": 8.6},
+    "Execution Reliability": {"score": 7.6, "recommendation": "Re-run flow-evals f1-f12 against the post-fix-loop text. Make at least f1 and f9 real executed runs with artifacts. Turn the 8 weak passes into strict assertions.", "post_reco": 8.6},
+    "Safety & Guardrails": {"score": 8.4, "recommendation": "Run a delta approval pass at the stage 2 to 3 boundary for side effects the briefs add. Say in SKILL.md that subagent and stage outputs are data, not instructions, with a pointer to jail-orchestrate.", "post_reco": 8.8},
+    "Maintainability": {"score": 8.0, "recommendation": "Add metadata.short-description, which every sibling has and surfaces.md says build-zips.sh reads. Declare jail-flow's node and edges in docs/skill-graph.md. Add a CHANGELOG entry once the fix-loop has been re-tested.", "post_reco": 8.7},
+    "Context & Token Efficiency": {"score": 7.7, "recommendation": "Add a staged-loading rule: load each part skill only at its stage and drop it after its handoff block, because the full chain is about 75 KB, of which jail-prompt is 39 KB. Let the conductor carry only the handoff blocks and the ledger between stages.", "post_reco": 8.4},
+    "Idempotency & Determinism": {"score": 7.6, "recommendation": "Make the verify cap provable from the append-only history: the lint should fail a run with two or more 'STAGE verify failed' records that ends in verified. Run variance-check on 2-3 repeat runs of f1/f6/f11.", "post_reco": 8.6},
+    "Handoff & Collaboration": {"score": 8.7, "recommendation": "Give each 'next' option (user, jail-summarize) its required input. Add an evidence key listing the ledger-lint result.", "post_reco": 9.1},
+    "Machine-Verifiable Exit Criteria": {"score": 6.8, "recommendation": "Extend ledger-lint --final with a --flow mode that requires all 4 STAGE records, fails a skipped verify when orchestrate is verified or nodes are verified, enforces the verify cap from history, and requires orchestrate verified to have at least one NODE. Add these probe ledgers as fixtures.", "post_reco": 8.8},
+    "Client Portability": {"score": 8.2, "recommendation": "Add rows to surfaces.md for Gemini CLI, Cursor, VS Code (Copilot agent skills) and Antigravity, covering install path, fan-out and caveats, each with a dated source.", "post_reco": 8.9}
+  },
+  "overall": 7.8
+}

@@ -1,0 +1,17 @@
+{
+  "skill": "jail-flow",
+  "version_rated": "1.0.0",
+  "categories": {
+    "Utility & Value": {"score": 8.5, "recommendation": "Log 2-3 more executed end-to-end runs (not stage-1-blocked) in evals/results and cite them in the README.", "post_reco": 8.8},
+    "Clarity of Instructions": {"score": 8.5, "recommendation": "Reconcile REWORK placement: SKILL.md says the failed verify record carries REWORK: 1, but examples.md #3 puts it on the final verified record. Pick one and make the example match.", "post_reco": 9.0},
+    "Execution Reliability": {"score": 8.3, "recommendation": "Re-run flow-evals on the r4 text; give f1/f4/f9/f10 supplied inputs so stages 2-4 actually execute; add a second executed run with real file artifacts.", "post_reco": 8.9},
+    "Safety & Guardrails": {"score": 8.8, "recommendation": "Have the --flow lint warn on ARTIFACT: user-reported records that are not followed by a verify record, so the open-before-ship rule is checked by machine.", "post_reco": 9.1},
+    "Maintainability": {"score": 8.5, "recommendation": "Update the docs/skill-graph.md row: it still says jail-approval-gate runs once, up front; it now runs twice.", "post_reco": 8.9},
+    "Context & Token Efficiency": {"score": 8.8, "recommendation": "Name the lean lane of each part to load for small jobs (for example, jail-prompt Lite) so a full run loads less.", "post_reco": 9.1},
+    "Idempotency & Determinism": {"score": 8.0, "recommendation": "Run f1, f6, f11 and f13 2-3 times each and diff STAGE/NODE records with variance-check; store the drift in evals/results.", "post_reco": 8.7},
+    "Handoff & Collaboration": {"score": 9.0, "recommendation": "State the required input for next: jail-summarize (verified result plus audience).", "post_reco": 9.2},
+    "Machine-Verifiable Exit Criteria": {"score": 8.7, "recommendation": "Make ledger-lint --flow fail when a failed STAGE verify is followed by a verified one with no REWORK: 1 anywhere (probe reworknoflag passes today); add it to --selftest.", "post_reco": 9.2},
+    "Client Portability": {"score": 8.7, "recommendation": "Re-verify the VS Code row with a dated source and cover Antigravity's global paths in install.sh.", "post_reco": 9.0}
+  },
+  "overall": 8.6
+}
