@@ -2,7 +2,7 @@
 
 This skill runs real Python scripts that check your prompts, ratings, and skill folders for problems before you ship them.
 
-Part of the **[FHSkillz](../../README.md)** collection. Version 1.1.0.
+Part of the **[FHSkillz](../../README.md)** collection. Version 1.10.0.
 
 ## What it does
 

@@ -1,7 +1,7 @@
 ---
 name: jail-approval-gate
 metadata:
-  version: 1.2.0
+  version: 1.3.0
   short-description: "Classify actions into approval tiers before acting; irreversible, external or spend actions wait for a human. Use at the start of any run that acts on the world."
 description: >-
   Classify every intended action into approval tiers BEFORE acting — never /
@@ -78,10 +78,13 @@ one line — a human approves the summary, not just the tier. Record every
 tier assignment and approval/denial as one line — a disputed action later is
 settled by the ledger, not by memory:
 ```
-GATE-RECORD | action=<> | tier=<NEVER|PER-ACTION|BATCHABLE|AUTO> | approver=<> | ts=<ISO8601> | result=<approved|denied|pending> [| node=<id>] [| performed=no]
+GATE-RECORD | action=<> | tier=<NEVER|PER-ACTION|BATCHABLE|AUTO> | approver=<> | ts=<ISO8601> | result=<approved|denied|pending> [| node=<id>] [| resume=<pause id>] [| performed=no]
 ```
 `node=<id>` ties the approval to one ledger node; a denied action records
-`performed=no`. Machine check: **jail-py-toolkit**'s `ledger-lint.py`
+`performed=no`. In a ledger, ask with `PAUSE <id> | ASK | FOR: gate=<action>`
+and record the answer as `RESUME <id> | ANSWER | BY: <person> | TS` before
+the approving GATE-RECORD (`resume=<id>`); the agent never answers its own
+pause. `ts` is the clock time, never invented. Machine check: **jail-py-toolkit**'s `ledger-lint.py`
 (needs all five fields, no approved NEVER, a named approver on approved
 PER-ACTION/BATCHABLE). No code execution → check each line by hand.
 

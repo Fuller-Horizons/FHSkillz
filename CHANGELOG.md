@@ -2,6 +2,28 @@
 
 All notable changes to the FHSkillz repo and its skills. Format follows [Keep a Changelog](https://keepachangelog.com/); versioning is [SemVer](https://semver.org/). Per-skill versions live in each `SKILL.md`; the plugin version lives in `marketplace.json`.
 
+## [plugin 0.31.0] — 2026-11-28
+
+**Wave 1: ideas from LangGraph and LangSmith, rebuilt code-free.**
+- **Questions as records (from LangGraph's pause and resume).** `PAUSE` and `RESUME` records turn every question to a person into a logged pause. Nothing the question covers runs until a named person answers, and the agent can't answer its own pause. Approvals (`resume=<id>`), partials, deliveries and "awaiting" all use it. Applies to jail-orchestrate 1.5.0, jail-flow 1.1.0 and jail-approval-gate 1.3.0.
+- **Cost tracing (from LangSmith).** A `TRACE` line per attempt records model, effort, tokens, time and tool calls. The new `ledger-report.py` totals them, so routing is measured instead of claimed.
+- **Fan-out per item (from LangGraph's map-reduce).** Item nodes `<p>.1…N` feed a merge that declares `FANOUT: <p>=<N>` and `DEPS: <p>.*`. A `CAPS` line with an approver raises limits.
+- **Nested runs (from LangGraph's subgraphs).** `SUBFLOW` lets a node run a whole jail-flow job, one level deep.
+- **Progress.** A one-line status after every state change.
+- **ledger-lint v3** (jail-py-toolkit 1.10.0, 31 selftests) checks all of the above and closes the round-5 rater gaps:
+  - A gate can't be lowered.
+  - A failed send must block until a human confirms.
+  - The dispatch cap is enforced.
+  - Side effects run last.
+  - Hearsay artifacts are rejected.
+  - One brief rewrite per node.
+  - A merge must be re-run after any rework it used.
+  - Approval records must be timestamped in order.
+  - A partial needs a named approver.
+  - In flow runs: work starts only after the prompt stage, deliveries are approved only after verify, and verify can't close blocked without a verdict.
+- **Fix:** toolkit test fixtures no longer install as the fake skills `good`, `long` and `short`.
+- **New worked ledgers:** delivery after verify, approved partial, awaiting the user, and fan-out with a question.
+
 ## [plugin 0.30.0] — 2026-11-28
 
 **New skill jail-flow + jail-orchestrate 1.4 + ledger-lint.** 26 → 27 skills.

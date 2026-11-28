@@ -294,7 +294,10 @@
         "model routing",
         "effort routing",
         "escalation",
-        "ledger lint"
+        "ledger lint",
+        "fan-out per item",
+        "pause and ask",
+        "cost report"
       ],
       "use_cases": [
         "Split a big job across AI helpers",

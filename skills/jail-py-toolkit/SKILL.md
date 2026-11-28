@@ -1,7 +1,7 @@
 ---
 name: jail-py-toolkit
 metadata:
-  version: 1.9.0
+  version: 1.10.0
 description: >-
   Runnable machine checks for FHSkillz (Python 3.8+, stdlib). Use when a skill
   asks for a machine check: secret or PII scans; prompt, chain and handoff
@@ -48,7 +48,8 @@ release).
 | `scripts/label-lint.py` | Claim labels | Bracketed/bold labels are canonical (or VALIDATED/HYPOTHESIS); `--require-evidence` demands `[n]` on every Fact. | 0 pass · 1 fail · 2 IO |
 | `scripts/cite-check.py` | Citations | Every `[n]` resolves to a source line, every source is cited, each has URL/ref + ISO date. | 0 pass · 1 fail · 2 IO |
 | `scripts/gate-record-lint.py` | jail-approval-gate | GATE-RECORD lines carry action, tier, approver, ISO ts, result in their enums. | 0 pass · 1 fail · 2 IO |
-| `scripts/ledger-lint.py` | jail-orchestrate / jail-flow ledgers | NODE/STAGE/GATE-RECORD resume ledgers: enums, GATE on first record and never lowered, real ARTIFACT + JUDGE on verified, TRY steps/attempt caps/one-step retry ladder, REWRITE/REWORK history, DEPS fixed + acyclic + verified first, gated nodes need an approved `node=` GATE-RECORD and block `REASON: gate` after a failure, deliveries after verify, stage order and verify rework cap (auto when STAGE records exist), malformed records. `--final` = run exit test; `--root DIR` checks artifact files; `--selftest`. Shape, not truth. | 0 pass · 1 errors · 2 usage/IO/empty |
+| `scripts/ledger-lint.py` | jail-orchestrate / jail-flow ledgers | NODE/STAGE/GATE-RECORD/PAUSE/RESUME/TRACE/CAPS ledgers: enums, GATE on first record and never lowered, real ARTIFACT + JUDGE on verified, TRY steps/attempt caps/one-step ladder, REWRITE/REWORK history, DEPS fixed + acyclic + verified first, gated nodes need an approved `node=` GATE-RECORD and block after a failure, dispatch cap, PAUSE answered by a named person before the work it covers, FANOUT counts, SUBFLOW ledgers, flow stage order, deliveries approved after verify, partial approvals, GATE-RECORD time order. `--final` = run exit test; `--root DIR` checks artifact files; `--selftest`. Shape, not truth. | 0 pass · 1 errors · 2 usage/IO/empty |
+| `scripts/ledger-report.py` | jail-orchestrate / jail-flow cost | Per-node and total tokens, wall time, tool calls from TRACE lines; open PAUSEs; attempts with no TRACE. `--json`. | 0 report · 2 usage/IO/empty |
 | `scripts/pii-scan.py` | jail-quarantine | PII classes (SSN, card+Luhn, ABA routing, DOB, email+phone); prints class + line only, never the value. | 0 clean · 1 found · 2 IO |
 | `scripts/desc-check.py` | Skill hygiene | Description ≤ 450 chars with `Do NOT use`, core ≤ 160 lines, `metadata.version` present. | 0 pass · 1 fail · 2 IO |
 | `scripts/score-check.py` | jail-rate / jail-prospect | Weights sum to 100, scores in range, Overall = Σ(score×weight) to 1 decimal. | 0 pass · 1 fail · 2 IO |

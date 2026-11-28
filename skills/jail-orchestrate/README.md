@@ -2,7 +2,7 @@
 
 It runs a long or multi-part job as one coordinated system. It only marks a step done when a real result proves it.
 
-Part of the **[FHSkillz](../../README.md)** collection. Version 1.4.0.
+Part of the **[FHSkillz](../../README.md)** collection. Version 1.5.0.
 
 ## What it does
 
